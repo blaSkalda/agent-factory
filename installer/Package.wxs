@@ -1,0 +1,64 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    Installs for the current user only (no admin prompt) into %LOCALAPPDATA%\Programs\AgentFactory and adds a
+    Start menu shortcut. Per-user components keep an HKCU registry value as their key path, which is what
+    Windows Installer expects for files under the user profile.
+    UpgradeCode never changes; MajorUpgrade lets a newer MSI replace an older one in place.
+  -->
+  <Package Name="Agent Factory"
+           Manufacturer="Agent Factory"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="FC48C508-1705-408F-8ED9-19AB5621262F"
+           Scope="perUser"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="Novější verze Agent Factory už je nainstalovaná." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/blaSkalda/agent-factory" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="AgentFactory" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="Agent Factory" />
+    </StandardDirectory>
+
+    <!-- RELAUNCH=1 (set by the app's "Restartovat", see AppInstall.MsiexecArguments) starts the new version once the
+         silent install is done. Immediate, after InstallFinalize, so it runs as the user with the files in place;
+         asyncNoWait so msiexec does not wait for the app. -->
+    <!-- Started through explorer.exe, which hands the launch to the user's shell: started directly, the app inherited
+         the Windows Installer service's environment (machine PATH only, %VARS% unexpanded) and found no npm/codex/
+         claude (2026-11-20). The app also repairs PATH itself at startup (PathRepair). -->
+    <CustomAction Id="RelaunchApp" Directory="INSTALLFOLDER" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[INSTALLFOLDER]AgentFactory.exe&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="RelaunchApp" After="InstallFinalize" Condition="RELAUNCH = &quot;1&quot; AND NOT (REMOVE = &quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Title="Agent Factory">
+      <!-- A file plus a registry key path cannot get an auto-generated GUID (WIX0230); keep this one fixed. -->
+      <Component Id="AppExecutable" Directory="INSTALLFOLDER" Guid="9A28C601-2DC7-4DD9-9F8A-180DBC4328AD">
+        <File Id="AgentFactoryExe" Source="$(var.PublishDir)AgentFactory.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\AgentFactory" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <!-- ICE64 wants every profile directory in RemoveFile. RemoveFolder only deletes an empty folder,
+             so other programs in %LOCALAPPDATA%\Programs are never touched. -->
+        <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Directory="AppMenuFolder">
+        <Shortcut Id="AppShortcut"
+                  Name="Agent Factory"
+                  Description="Claude, Gemini a Codex v jedné továrně"
+                  Target="[INSTALLFOLDER]AgentFactory.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\AgentFactory" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

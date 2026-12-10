@@ -1,0 +1,21 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Per-user MSI for Agent Factory. Built by installer/build.ps1, which publishes the app first and passes
+    ProductVersion and PublishDir. WiX 5 on purpose: WiX 6 requires accepting its licence terms (OSMF EULA).
+    Not part of AgentFactory.slnx, so `dotnet build` / `dotnet test` of the solution never needs a publish.
+  -->
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.0.1</ProductVersion>
+    <PublishDir Condition="'$(PublishDir)' == ''">..\artifacts\publish\</PublishDir>
+    <OutputName>AgentFactory-$(ProductVersion)</OutputName>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>
+    <!-- ICE91 warns that a per-user folder would not be copied to every profile in a per-machine install.
+         This package is Scope="perUser" only, so the warning describes a case that cannot happen. -->
+    <SuppressIces>ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- signtool.exe for build.ps1's optional code signing, restored from NuGet so no Windows SDK install is
+         needed (bin/<sdk>/x64/signtool.exe inside the package). Download only: nothing is referenced. -->
+    <PackageDownload Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.2957]" />
+  </ItemGroup>
+</Project>

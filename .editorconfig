@@ -1,0 +1,19 @@
+root = true
+
+# Analyzer tuning (Directory.Build.props turns on the .NET analyzers at the recommended level and SonarAnalyzer.CSharp).
+# Every rule switched off here says why; everything else is fixed in the code, and warnings fail the build.
+
+[*.cs]
+# Hard-coded URIs are the vendors' fixed API and download endpoints (Gemini, OpenAI, Anthropic, Google), kept as named
+# constants next to the code that calls them; moving them into configuration would only let a file redirect a download.
+dotnet_diagnostic.S1075.severity = none
+# Parameters named "step" clash with VB's keyword Step. The libraries are consumed from C# only.
+dotnet_diagnostic.CA1716.severity = none
+
+[src/AgentFactory.Core/Security/Authenticode.cs]
+# WINTRUST_DATA and WINTRUST_FILE_INFO mirror the Win32 structures they marshal; the native names keep them searchable.
+dotnet_diagnostic.S101.severity = none
+
+[tests/**.cs]
+# xUnit test names are sentences joined by underscores.
+dotnet_diagnostic.CA1707.severity = none

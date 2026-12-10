@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Factory sound",
+  "description": "Mutes and unmutes the tabs of the factory's own browser (Browser/BrowserSound.cs). Loaded only into that browser's private profile.",
+  "version": "1.0",
+  "permissions": ["tabs", "storage"],
+  "background": { "service_worker": "sw.js" }
+}

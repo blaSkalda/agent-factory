@@ -1,0 +1,423 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:AgentFactory.App"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="AgentFactory.App.App"
+             RequestedThemeVariant="Default">
+    <!-- "Default" follows the system light/dark setting. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Role colours: mid-tones that read on both the light and the dark Fluent theme. -->
+            <SolidColorBrush x:Key="ClaudeBrush" Color="#D97757" />
+            <SolidColorBrush x:Key="ReviewerBrush" Color="#4A86E8" />
+            <SolidColorBrush x:Key="ImagesBrush" Color="#2E9E6B" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#D99A1E" />
+
+            <local:PathToBitmapConverter x:Key="PathToBitmap" />
+
+            <!-- Design system (2026-11-22, owner: "super moderní slick design"): layered surfaces on a tinted window
+                 background, one indigo accent, 8-12 px radii, 1 px hairlines instead of heavy shadows. The Fluent
+                 control resources (Button*, TextControl*, ComboBox*) are overridden here, so every control follows
+                 the tokens without per-control setters. -->
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackground" Color="#F4F5F8" />
+                    <SolidColorBrush x:Key="PanelBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceAlt" Color="#F3F4F7" />
+                    <SolidColorBrush x:Key="PanelBorder" Color="#E2E5EA" />
+                    <SolidColorBrush x:Key="BorderStrong" Color="#CDD2DA" />
+                    <SolidColorBrush x:Key="PanelHeader" Color="#FAFBFC" />
+                    <SolidColorBrush x:Key="RowHover" Color="#F1F2F6" />
+                    <SolidColorBrush x:Key="RowSelected" Color="#EEEFFE" />
+                    <SolidColorBrush x:Key="AccentEdge" Color="#5457E8" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#EEEFFE" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#14161B" />
+                    <SolidColorBrush x:Key="ViewportBackground" Color="#17191C" />
+                    <SolidColorBrush x:Key="ConsoleBackground" Color="#FAFBFC" />
+                    <SolidColorBrush x:Key="MutedText" Color="#667085" />
+                    <SolidColorBrush x:Key="WarningSoft" Color="#FFF6E5" />
+                    <SolidColorBrush x:Key="SuccessSoft" Color="#E8F6EF" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F3F4F7" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E9EBF0" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#DCE0E6" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#CDD2DA" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#CDD2DA" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#DCE0E6" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#C3C8D1" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#5457E8" />
+                    <!-- Fluent's placeholder was barely readable (owner, 2026-11-29: "Ten text box není ideální"). -->
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#7A8394" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#7A8394" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8A92A2" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#DCE0E6" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C3C8D1" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E9EBEF" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#A4ABB7" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackground" Color="#0E1014" />
+                    <SolidColorBrush x:Key="PanelBackground" Color="#16191F" />
+                    <SolidColorBrush x:Key="SurfaceAlt" Color="#1D2027" />
+                    <SolidColorBrush x:Key="PanelBorder" Color="#262A32" />
+                    <SolidColorBrush x:Key="BorderStrong" Color="#353B45" />
+                    <SolidColorBrush x:Key="PanelHeader" Color="#1A1D23" />
+                    <SolidColorBrush x:Key="RowHover" Color="#1F232A" />
+                    <SolidColorBrush x:Key="RowSelected" Color="#23254A" />
+                    <SolidColorBrush x:Key="AccentEdge" Color="#8587FF" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#22244A" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#E8EAEF" />
+                    <SolidColorBrush x:Key="ViewportBackground" Color="#08090B" />
+                    <SolidColorBrush x:Key="ConsoleBackground" Color="#121419" />
+                    <SolidColorBrush x:Key="MutedText" Color="#8D95A3" />
+                    <SolidColorBrush x:Key="WarningSoft" Color="#2B2314" />
+                    <SolidColorBrush x:Key="SuccessSoft" Color="#13281F" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#1D2027" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#252932" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2C313B" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#2C313A" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#3A404B" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#3A404B" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#12151A" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#14171D" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#12151A" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#2C313A" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#3A404B" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#8587FF" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#7F8796" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#7F8796" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6F7785" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1D2027" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#252932" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#2C313A" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#3A404B" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#181B21" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#23272E" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5A616D" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#5457E8" RegionColor="#F4F5F8" />
+                <ColorPaletteResources x:Key="Dark" Accent="#6B6EF5" RegionColor="#0E1014" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+
+        <!-- Avalonia 12 draws the title bar itself (WindowDrawnDecorations). Its Fluent template puts the window
+             title text in the overlay above client content, so it showed through our own header, and adds a
+             full-screen caption button that overlapped the header's right end. The header is ours: hide both.
+             The window keeps its Title for the taskbar and Alt+Tab. The title panel's IsVisible is a
+             TemplateBinding, which outranks any style, so it is made transparent instead.
+             The full-screen button is collapsed to zero width, not hidden: with IsVisible=False its slot stayed
+             (the caption buttons kept their place and Close ended 47 px left of the window's corner; owner,
+             2026-11-20: "Windows tlačítka nejsou v pravém rohu"). Measured with UI Automation on the real exe. -->
+        <Style Selector="WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="WindowDrawnDecorations /template/ Button#PART_FullScreenButton">
+            <Setter Property="Width" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{DynamicResource AppBackground}" />
+        </Style>
+
+        <!-- Typography: section labels, hints and captions in the muted colour, not by opacity. -->
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="LetterSpacing" Value="-0.3" />
+        </Style>
+        <Style Selector="TextBlock.subtitle">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="#E5534B" />
+        </Style>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+        </Style>
+        <Style Selector="SelectableTextBlock.error">
+            <Setter Property="Foreground" Value="#E5534B" />
+        </Style>
+        <Style Selector="SelectableTextBlock.warning">
+            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+        </Style>
+        <Style Selector="TextBlock.success">
+            <Setter Property="Foreground" Value="{StaticResource ImagesBrush}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.info">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="Cursor" Value="Help" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Controls: the same height and padding everywhere; colours come from the resources above. -->
+        <Style Selector="Button">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.accent /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.accent:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <!-- Ghost: toolbar and icon buttons, no frame until hovered. -->
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="#E5534B" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <!-- A message box (the consultation question, the refinement chat): room for a few lines, then it scrolls;
+             Ctrl+Enter sends (MainWindow.OnComposerKeyDown runs the command in Tag). -->
+        <Style Selector="TextBox.composer">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MinHeight" Value="92" />
+            <Setter Property="MaxHeight" Value="240" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinHeight" Value="36" />
+        </Style>
+
+        <!-- Tabs: pills, muted until selected, the selected one on the accent tint. -->
+        <Style Selector="TabControl">
+            <Setter Property="Padding" Value="0,10,0,0" />
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+        </Style>
+        <Style Selector="TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="TabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource AccentEdge}" />
+        </Style>
+        <!-- Fluent 12 keeps the selection pipe visible and only recolours it; the tint replaces it here. -->
+        <Style Selector="TabItem /template/ Border#PART_SelectedPipe">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="TabItem:selected /template/ Border#PART_SelectedPipe">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+
+        <!-- Lists: rounded rows, accent tint when selected. -->
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+        <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+
+        <Style Selector="Border.card">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+        <!-- A callout: tinted, for what needs the user (warn) or a positive state (ok). -->
+        <Style Selector="Border.callout">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.callout.warn">
+            <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+            <Setter Property="BorderBrush" Value="#66D99A1E" />
+        </Style>
+        <Style Selector="Border.callout.ok">
+            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+            <Setter Property="BorderBrush" Value="#662E9E6B" />
+        </Style>
+        <Style Selector="Border.chip">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="9,2" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <!-- A status pill: dot and label on a soft tint of the state colour. -->
+        <Style Selector="Border.pill">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="9,3" />
+        </Style>
+        <Style Selector="Border.pill.ok">
+            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+        </Style>
+        <Style Selector="Border.pill.warn">
+            <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+        </Style>
+        <!-- A panel: surface, 1 px edge, 10 px corners; its header strip is a Border.panelHeader inside. -->
+        <!-- The task that is open in Továrna, on the Úlohy page. -->
+        <Style Selector="Border.panel.current">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.panelHeader">
+            <Setter Property="Background" Value="{DynamicResource PanelHeader}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="LetterSpacing" Value="0.6" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+
+        <!-- Session rows: a card each, accent edge when selected. -->
+        <Style Selector="ListBox.sessions">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style Selector="ListBox.sessions ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.sessions ListBoxItem /template/ ContentPresenter">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        </Style>
+        <Style Selector="ListBox.sessions ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+        </Style>
+        <Style Selector="ListBox.sessions ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowSelected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+        </Style>
+        <Style Selector="ListBox.sessions ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowSelected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+        </Style>
+
+        <!-- Segmented tabs inside panels: the same pills, a little smaller. -->
+        <Style Selector="TabControl.segmented">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="TabControl.segmented /template/ ItemsPresenter#PART_ItemsPresenter">
+            <Setter Property="Margin" Value="10,8,10,8" />
+        </Style>
+        <Style Selector="TabControl.segmented > TabItem">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Padding" Value="12,5" />
+        </Style>
+
+        <Style Selector="TextBlock.ready">
+            <Setter Property="Foreground" Value="{StaticResource ImagesBrush}" />
+        </Style>
+        <Style Selector="TextBlock.attention">
+            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+        </Style>
+    </Application.Styles>
+</Application>

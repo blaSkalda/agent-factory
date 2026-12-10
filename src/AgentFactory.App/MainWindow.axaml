@@ -1,0 +1,1564 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:AgentFactory.App.ViewModels"
+        xmlns:core="using:AgentFactory.Core"
+        xmlns:plugins="using:AgentFactory.Core.Plugins"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        xmlns:controls="using:AgentFactory.App.Controls"
+        xmlns:sessions="using:AgentFactory.Core.Sessions"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="820"
+        x:Class="AgentFactory.App.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Agent Factory"
+        Icon="/Assets/agent-factory-icon.ico"
+        Width="1280" Height="840" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40">
+    <Window.Resources>
+        <StaticResource x:Key="Stroke" ResourceKey="PanelBorder" />
+    </Window.Resources>
+    <Window.Styles>
+        <!-- Compact header navigation, like the tabs in a desktop app's title bar. -->
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style Selector="Button.nav.active">
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        </Style>
+        <!-- The graph's toolbar: ghost buttons with a tinted icon. -->
+        <Style Selector="Button.tool">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHover}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Header in the title bar: icon, name, navigation. The background is the drag area; the OS draws
+             the minimise/maximise/close buttons on the right (macOS: traffic lights on the left). -->
+        <Border DockPanel.Dock="Top" Height="44" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorder}"
+                Background="{DynamicResource PanelHeader}" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+            <!-- Margin leaves room for the OS caption buttons; set per platform in code-behind. -->
+            <Grid x:Name="HeaderGrid" ColumnDefinitions="Auto,Auto,*,Auto" Margin="12,0,200,0">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Image Source="/Assets/agent-factory-icon.png" Width="22" Height="22" />
+                    <TextBlock Text="Agent Factory" FontWeight="Bold" FontSize="14" LetterSpacing="-0.2" VerticalAlignment="Center" />
+                    <Border Classes="chip" Padding="7,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding AppVersion}" Foreground="{DynamicResource MutedText}" FontSize="11" />
+                    </Border>
+                </StackPanel>
+                <Border Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" Padding="3" CornerRadius="10"
+                        Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="nav" Classes.active="{Binding IsFactoryTab}" Command="{Binding ShowFactoryCommand}"
+                            chrome:WindowDecorationProperties.ElementRole="User">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="BranchFork" FontSize="15" /><TextBlock Text="Továrna" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button Classes="nav" Classes.active="{Binding IsTasksTab}" Command="{Binding ShowTasksCommand}"
+                            chrome:WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Všechny úlohy a jejich flow: otevřít, přejmenovat, kopírovat, exportovat, smazat, importovat.">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="TaskList" FontSize="15" /><TextBlock Text="Úlohy" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button Classes="nav" Classes.active="{Binding IsHistoryTab}" Command="{Binding ShowHistoryCommand}"
+                            chrome:WindowDecorationProperties.ElementRole="User">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="History" FontSize="15" /><TextBlock Text="Historie" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button Classes="nav" Classes.active="{Binding IsPluginsTab}" Command="{Binding ShowPluginsCommand}"
+                            chrome:WindowDecorationProperties.ElementRole="User">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="PuzzlePiece" FontSize="15" />
+                            <TextBlock Text="Pluginy" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding TeamWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="chip" Margin="24,0,16,0" VerticalAlignment="Center" HorizontalAlignment="Right" IsHitTestVisible="False"
+                        IsVisible="{Binding TeamSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource ImagesBrush}" IsVisible="{Binding !IsRunning}" />
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource ReviewerBrush}" IsVisible="{Binding IsRunning}" />
+                        <TextBlock Text="{Binding TeamSummary}" FontSize="12" Foreground="{DynamicResource MutedText}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+                <!-- A downloaded new version: it installs on close anyway; this restarts into it now. -->
+                <Button Grid.Column="3" Classes="accent" Padding="10,3" MinHeight="26" VerticalAlignment="Center"
+                        IsVisible="{Binding Updates.IsAppUpdateReady}" Command="{Binding Updates.RestartToUpdateCommand}"
+                        IsEnabled="{Binding IsIdle}" chrome:WindowDecorationProperties.ElementRole="User"
+                        ToolTip.Tip="Nová verze je stažená a nainstaluje se při zavření aplikace. Tímhle aplikaci zavřeš, nainstaluješ a znovu spustíš.">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="ArrowCircleUp" IconVariant="Filled" FontSize="16" />
+                        <TextBlock VerticalAlignment="Center"><Run Text="{Binding Updates.AppUpdateBanner}" /><Run Text=" · Restartovat" /></TextBlock>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Status bar: the last message. -->
+        <Border DockPanel.Dock="Bottom" Padding="14,6" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelBorder}"
+                Background="{DynamicResource PanelHeader}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ic:SymbolIcon Symbol="Info" FontSize="14" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12.5"
+                           Foreground="{DynamicResource MutedText}" />
+            </StackPanel>
+        </Border>
+
+        <Panel Margin="10,6,10,0">
+            <!-- ============================== TOVÁRNA ============================== -->
+            <Panel IsVisible="{Binding IsFactoryTab}">
+                <Grid Margin="0,4,0,10" ColumnDefinitions="390,12,*">
+                    <Border Grid.Column="0" Classes="card" Padding="0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,1,0,0" Padding="14,12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Button Classes="accent" Command="{Binding RunCommand}" MinHeight="42" FontSize="14.5"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><ic:SymbolIcon Symbol="Play" IconVariant="Filled" FontSize="18" /><TextBlock Text="Spustit flow" VerticalAlignment="Center" /></StackPanel>
+                                </Button>
+                                <Button Grid.Column="1" Command="{Binding RunCancelCommand}" MinHeight="42" Classes="danger"
+                                        IsVisible="{Binding IsRunning}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Stop" IconVariant="Filled" FontSize="16" /><TextBlock Text="Zastavit" VerticalAlignment="Center" /></StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <!-- Where the flow probably takes each plan window (from earlier runs), before it runs. -->
+                        <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasSpendForecast}" Margin="14,0,14,12"
+                                Classes="callout" Classes.warn="{Binding SpendForecastWaits}"
+                                ToolTip.Tip="Součet mediánů uzlů po oknech předplatného, v pořadí flow. Souběžné uzly hýbou oknem společně a rozpětí se jen sčítá, takže je to hrubý odhad. Práh je ten z Pluginy → Limity předplatných (vypnutá pauza = 100 %).">
+                            <DockPanel>
+                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Gauge" FontSize="16" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Odhad spotřeby" FontWeight="SemiBold" FontSize="12.5" />
+                                    <TextBlock Text="{Binding SpendForecastText}" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasResumeOffer}" Margin="14,0,14,12" Classes="callout warn">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding ResumeOfferText}" TextWrapping="Wrap" />
+                                <Button Classes="accent" Command="{Binding AcceptResumeOfferCommand}" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowForward" FontSize="16" /><TextBlock Text="Pokračovat od stavu" VerticalAlignment="Center" /></StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasResume}" Margin="14,0,14,12" Classes="callout ok">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Spustit celé" Command="{Binding CancelResumeCommand}" VerticalAlignment="Top" Margin="8,0,0,0"
+                                        ToolTip.Tip="Zrušit pokračování: flow pak poběží celý od začátku." />
+                                <TextBlock Text="{Binding ResumeText}" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </Border>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,14,16,6">
+                            <StackPanel>
+                                <TextBlock Classes="section" Text="Úloha" Margin="0,0,0,6" />
+                                <!-- Task switcher: several tasks side by side, one runs at a time. -->
+                                <Grid ColumnDefinitions="*,6,Auto,4,Auto" Margin="0,0,0,4" IsEnabled="{Binding IsIdle}">
+                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTaskItem}"
+                                              ToolTip.Tip="Rozpracované úlohy. Každá má svůj repozitář, zadání a flow; historie běhů je v záložce Historie.">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TaskItem">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Subtitle}" Opacity="0.6" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Grid.Column="2" Command="{Binding NewTaskCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="16" /><TextBlock Text="Nová úloha" VerticalAlignment="Center" /></StackPanel></Button>
+                                    <Button Grid.Column="4" Padding="8,0" ToolTip.Tip="Další akce s úlohou">
+                                        <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="16" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuItem Header="Duplikovat úlohu" Command="{Binding DuplicateCurrentTaskCommand}"><MenuItem.Icon><ic:SymbolIcon Symbol="Copy" FontSize="16" /></MenuItem.Icon></MenuItem>
+                                                <MenuItem Header="Exportovat flow do souboru…" Command="{Binding ExportCurrentTaskCommand}"><MenuItem.Icon><ic:SymbolIcon Symbol="ArrowExport" FontSize="16" /></MenuItem.Icon></MenuItem>
+                                                <MenuItem Header="Importovat flow ze souboru…" Command="{Binding ImportFlowCommand}"><MenuItem.Icon><ic:SymbolIcon Symbol="ArrowImport" FontSize="16" /></MenuItem.Icon></MenuItem>
+                                                <MenuItem Header="Všechny úlohy" Command="{Binding ShowTasksCommand}"><MenuItem.Icon><ic:SymbolIcon Symbol="TaskList" FontSize="16" /></MenuItem.Icon></MenuItem>
+                                                <Separator />
+                                                <MenuItem Header="Smazat úlohu…" Command="{Binding DeleteCurrentTaskCommand}"><MenuItem.Icon><ic:SymbolIcon Symbol="Delete" FontSize="16" /></MenuItem.Icon></MenuItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                                <TextBox Text="{Binding TaskName}" PlaceholderText="Název úlohy" Margin="0,2,0,10" IsEnabled="{Binding IsIdle}" />
+
+                                <Border Classes="callout warn" Margin="0,0,0,8"
+                                        IsVisible="{Binding TeamWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="PlugDisconnected" FontSize="18" Margin="0,0,10,0" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Classes="small" Content="Připojit…" Command="{Binding ShowPluginsCommand}"
+                                                VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <TextBlock Text="{Binding TeamWarning}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" />
+                                    </DockPanel>
+                                </Border>
+                                <Border Classes="callout warn" Margin="0,0,0,8"
+                                        IsVisible="{Binding IsAwaitingApproval}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="HandRight" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Top" />
+                                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
+                                                   Text="{Binding PendingApproval.Title, StringFormat='Flow čeká na tvoje schválení: {0}. Rozhodni v panelu uzlu.'}" />
+                                    </DockPanel>
+                                </Border>
+
+                                <StackPanel IsEnabled="{Binding IsIdle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,6">
+                                        <TextBlock Classes="section" Text="Repozitář" Margin="0" />
+                                        <ic:SymbolIcon Classes="info" Symbol="Info" ToolTip.Tip="Git repozitář, ve kterém agenti pracují. Nic se necommituje, výsledek zůstane v pracovní složce." />
+                                    </StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" ToolTip.Tip="Otevřít ve správci souborů" Padding="9,4"
+                                                Command="{Binding OpenRepoCommand}" Margin="6,0,0,0"><ic:SymbolIcon Symbol="FolderOpen" FontSize="17" /></Button>
+                                        <Button DockPanel.Dock="Right" ToolTip.Tip="Vybrat složku repozitáře" Padding="9,4" Command="{Binding BrowseRepoCommand}" Margin="6,0,0,0"><ic:SymbolIcon Symbol="FolderSearch" FontSize="17" /></Button>
+                                        <TextBox Text="{Binding RepoPath}" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="12.5" />
+                                    </DockPanel>
+
+                                    <TextBlock Classes="section" Text="Zadání" />
+                                    <TextBox Text="{Binding TaskText}" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MinHeight="130" MaxHeight="300" PlaceholderText="Co mají agenti udělat…" />
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,16,0,6">
+                                        <TextBlock Classes="section" Text="Výchozí nástroj" Margin="0" />
+                                        <ic:SymbolIcon Classes="info" Symbol="Info" ToolTip.Tip="Navrhuje flow: rozdělí zadání na plány, každému přidělí nástroj a model podle toho, co umí, a určí, co poběží souběžně. Je také výchozí pro nové uzly." />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,8,*">
+                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Planners}" SelectedItem="{Binding DefaultTool}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PluginViewModel">
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <ComboBox Grid.Column="2" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding DefaultModels.Options}" SelectedItem="{Binding DefaultModels.Selected}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="plugins:ModelOption">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
+
+                                <WrapPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                    <Button Classes="accent" Command="{Binding SuggestFlowCommand}"
+                                            IsVisible="{Binding !IsPlanning}" IsEnabled="{Binding !IsRunning}" Margin="0,0,8,6"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Sparkle" IconVariant="Filled" FontSize="16" /><TextBlock Text="Navrhnout flow" VerticalAlignment="Center" /></StackPanel></Button>
+                                    <Button Content="Zrušit návrh" Command="{Binding SuggestFlowCancelCommand}"
+                                            IsVisible="{Binding IsPlanning}" Margin="0,0,8,6" />
+                                    <Button Content="Základní flow" Command="{Binding UseBasicFlowCommand}"
+                                            IsEnabled="{Binding IsIdle}" Margin="0,0,8,6"
+                                            ToolTip.Tip="Bez AI: implementace výchozím nástrojem a review nástrojem jiného dodavatele." />
+                                    <Button Classes="ghost" Command="{Binding PlanFollowUpFromLastRunCommand}" IsVisible="{Binding HasFollowUpSource}"
+                                            IsEnabled="{Binding IsIdle}" Margin="0,0,8,6" ToolTip.Tip="{Binding FollowUpSourceText}"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowForward" FontSize="16" /><TextBlock Text="Navazující flow" VerticalAlignment="Center" /></StackPanel></Button>
+                                </WrapPanel>
+                                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPlanning}" Margin="0,2,0,6" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                                    <CheckBox IsChecked="{Binding Stepwise}" IsEnabled="{Binding IsIdle}" Content="Postupně (mlha války)" />
+                                    <ic:SymbolIcon Classes="info" Symbol="Info" VerticalAlignment="Center"
+                                                   ToolTip.Tip="Plánovač navrhne ideální cestu: podrobně jen první kroky, další jako náčrt. Nic se neopakuje. Po každé vrstvě kroků porovná, co uzly udělaly, s jejich očekávaným výsledkem: když jde vše podle plánu, rozepíše další kroky a flow jede samo dál; když ne, zastaví se a další kroky vytvoříš s plánovačem v chatu. Platí pro návrh i běh." />
+                                </StackPanel>
+
+                                <!-- Step by step: the check found a deviation; the run waits for the user (2026-12-10). -->
+                                <Border Classes="callout warn" Padding="12,10" Margin="0,10,0,0" IsVisible="{Binding IsDeviationPending}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ic:SymbolIcon Symbol="Warning" FontSize="16" VerticalAlignment="Center" />
+                                            <TextBlock Classes="section" Text="Odchylka od plánu" Margin="0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <controls:MarkdownView Markdown="{Binding DeviationText}" FontSize="12.5" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Classes="accent" Command="{Binding ContinueStepwiseCommand}" Margin="0,0,8,0" IsEnabled="{Binding !IsRefining}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Play" FontSize="15" /><TextBlock Text="Pokračovat podle grafu" VerticalAlignment="Center" /></StackPanel>
+                                            </Button>
+                                            <Button Classes="danger" Content="Ukončit běh" Command="{Binding StopStepwiseCommand}" IsEnabled="{Binding !IsRefining}" />
+                                        </WrapPanel>
+                                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding DeviationChanges}"
+                                                   IsVisible="{Binding DeviationChanges, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                   Text="Návrh dalších kroků je v grafu. Uprav ho v chatu s plánovačem níž (nebo v panelu uzlu) a pokračuj; hotové uzly zůstanou, jak doběhly." />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- The planner's refined task beside the user's own, and the refinement chat (2026-11-26). -->
+                                <Border Classes="card" Padding="12,10" Margin="0,10,0,0" IsVisible="{Binding ShowRefine}">
+                                    <StackPanel Spacing="8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="ghost small" Command="{Binding DiscardBriefCommand}" IsVisible="{Binding HasBrief}"
+                                                    IsEnabled="{Binding IsIdle}" Margin="4,0,0,0" ToolTip.Tip="Zahodit upřesněné zadání i konverzaci; flow pak dostane jen tvoje zadání.">
+                                                <ic:SymbolIcon Symbol="Delete" FontSize="15" /></Button>
+                                            <Button DockPanel.Dock="Right" Classes="ghost small" Click="OnOpenMarkdown" IsVisible="{Binding HasBrief}"
+                                                    ToolTip.Tip="Otevřít upřesněné zadání v samostatném okně (vedle tvého zadání)">
+                                                <ic:SymbolIcon Symbol="Open" FontSize="15" /></Button>
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <ic:SymbolIcon Symbol="Sparkle" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock Classes="section" Text="Upřesněné zadání" Margin="0" VerticalAlignment="Center" />
+                                                <ic:SymbolIcon Classes="info" Symbol="Info" VerticalAlignment="Center"
+                                                               ToolTip.Tip="Plánovač přepsal tvoje zadání do přesného zadání: cíl, rozsah, kde, kdy je hotovo, předpoklady. Uzly dostanou tvoje zadání i toto. Níž mu můžeš psát, co upřesnit; upraví zadání i graf a napíše, co změnil (graf jde vrátit tlačítkem Zpět)." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border Classes="callout warn" Padding="10,6" IsVisible="{Binding BriefStale}">
+                                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                       Text="Zadání nahoře jsi od upřesnění změnil. Upřesněné zadání ho nemusí odrážet: napiš plánovači, ať ho srovná, nebo navrhni flow znovu." />
+                                        </Border>
+                                        <ScrollViewer MaxHeight="320" IsVisible="{Binding HasBrief}">
+                                            <controls:MarkdownView Markdown="{Binding Brief}" FontSize="12.5" Margin="0,0,10,0" />
+                                        </ScrollViewer>
+                                        <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !HasBrief}"
+                                                   Text="Tento graf nemá upřesněné zadání. Napiš plánovači, co chceš upřesnit, a doplní ho." />
+
+                                        <ItemsControl ItemsSource="{Binding Refinements}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:RefineTurnViewModel">
+                                                    <StackPanel Spacing="4" Margin="0,4,0,4">
+                                                        <Border Classes="chip" HorizontalAlignment="Right" MaxWidth="320" Padding="10,6" Background="{DynamicResource AccentSoft}">
+                                                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" />
+                                                        </Border>
+                                                        <Border HorizontalAlignment="Left" Padding="10,6" CornerRadius="10" Background="{DynamicResource SurfaceAlt}">
+                                                            <StackPanel Spacing="2">
+                                                                <TextBlock Classes="hint" Text="{Binding Time, StringFormat='Plánovač · {0}'}" />
+                                                                <TextBlock Text="{Binding Changes}" TextWrapping="Wrap" FontSize="12.5" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBox Classes="composer" Text="{Binding RefineMessage}" IsEnabled="{Binding CanTypeRefine}"
+                                                 Tag="{Binding RefineFlowCommand}"
+                                                 PlaceholderText="Co upřesnit? Třeba: testy ať píše Codex, bez obrázků, proč s3 běží paralelně?" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Classes="accent" Command="{Binding RefineFlowCommand}" IsVisible="{Binding !IsRefining}" Margin="0,0,8,0"
+                                                    ToolTip.Tip="Odeslat (Ctrl+Enter)">
+                                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Send" FontSize="15" /><TextBlock Text="Upřesnit" VerticalAlignment="Center" /></StackPanel>
+                                            </Button>
+                                            <Button Content="Zrušit" Command="{Binding RefineFlowCancelCommand}" IsVisible="{Binding IsRefining}" Margin="0,0,8,0" />
+                                            <TextBlock Classes="hint" VerticalAlignment="Center" Text="Ctrl+Enter odešle" IsVisible="{Binding !IsRefining}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Classes="section" Text="Flow" />
+                                <TextBlock Text="{Binding FlowSummary}" TextWrapping="Wrap" FontSize="12.5"
+                                           IsVisible="{Binding FlowSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <ItemsControl ItemsSource="{Binding FlowNotes}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <DockPanel>
+                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="14" Margin="0,4,6,0" VerticalAlignment="Top" Foreground="{StaticResource WarningBrush}" />
+                                                <TextBlock Classes="hint warning" Text="{Binding}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                    </Border>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+
+                    <TabControl Grid.Column="2" SelectedIndex="{Binding RightTabIndex}">
+                        <TabItem Header="Flow">
+                            <Grid x:Name="FlowGrid" ColumnDefinitions="*,10,360">
+                                <Border Grid.Column="0" Classes="card" Padding="0">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,0,0,1" Padding="10,6"
+                                            Background="{DynamicResource PanelHeader}" CornerRadius="12,12,0,0">
+                                    <DockPanel>
+                                        <ic:SymbolIcon DockPanel.Dock="Right" Classes="info" Symbol="QuestionCircle" FontSize="16" Margin="8,0,4,0"
+                                                       ToolTip.Tip="Uzly vedle sebe běží současně. Plné šipky: na co uzel čeká; stránka na šipce je předávka (MD soubor), se kterou další uzel startuje. Čárkované: kam review nebo schválení vrací opravy. Klikni na uzel a uvidíš jeho plán a kontext. Táhni z uzlu na jiný uzel: ten druhý pak čeká na první (táhni znovu a šipka zmizí)." />
+                                    <WrapPanel Orientation="Horizontal" IsEnabled="{Binding IsIdle}">
+                                        <TextBlock Text="Přidat uzel" VerticalAlignment="Center" Classes="section" Margin="4,0,10,0" />
+                                        <Button Classes="tool" Command="{Binding AddNodeCommand}" CommandParameter="Implement" Margin="0,0,2,0"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Code" IconVariant="Regular" FontSize="16" /><TextBlock Text="Implementace" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding AddNodeCommand}" CommandParameter="Review" Margin="0,0,2,0"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="DocumentSearch" IconVariant="Regular" FontSize="16" /><TextBlock Text="Review" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding AddNodeCommand}" CommandParameter="Approval" Margin="0,0,2,0"
+                                                ToolTip.Tip="Flow se tu zastaví a počká, až výsledek schválíš nebo vrátíš s připomínkami."><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="HandRight" IconVariant="Regular" FontSize="16" /><TextBlock Text="Schválení" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding AddNodeCommand}" CommandParameter="Analysis" Margin="0,0,2,0"
+                                                ToolTip.Tip="Nástroj jen pro čtení prostuduje repozitář podle plánu (audit, rešerše, porovnání, vyhodnocení jiných analýz) a napíše report. Nic nemění."><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Microscope" IconVariant="Regular" FontSize="16" /><TextBlock Text="Analýza" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding AddNodeCommand}" CommandParameter="Images" Margin="0,0,2,0"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Image" IconVariant="Regular" FontSize="16" /><TextBlock Text="Obrázky" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Border Width="1" Height="20" Margin="6,0" Background="{DynamicResource PanelBorder}" VerticalAlignment="Center" />
+                                        <Button Classes="tool" Command="{Binding CopyNodeCommand}" Margin="0,0,2,0" ToolTip.Tip="Kopie vybraného uzlu hned za ním (stejný nástroj, model, plán a závislosti)."><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Copy" IconVariant="Regular" FontSize="16" /><TextBlock Text="Kopie" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding UndoGraphCommand}" Margin="0,0,2,0" ToolTip.Tip="Vrátit poslední změnu grafu (přidání, smazání, kopii, šipku, vyčištění, nový návrh). Texty uzlů se nevracejí."><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" IconVariant="Regular" FontSize="16" /><TextBlock Text="Zpět" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button Classes="tool" Command="{Binding ClearGraphCommand}" Margin="0,0,2,0" ToolTip.Tip="Odebrat všechny uzly (jde vrátit tlačítkem Zpět)."><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Eraser" IconVariant="Regular" FontSize="16" /><TextBlock Text="Vyčistit" VerticalAlignment="Center" /></StackPanel></Button>
+                                    </WrapPanel>
+                                    </DockPanel>
+                                    </Border>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                        <controls:FlowGraphView x:Name="Graph" Nodes="{Binding Nodes}" SelectedNode="{Binding SelectedNode}" CanLink="{Binding IsIdle}" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                                </Border>
+
+                                <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" ResizeDirection="Columns" Background="Transparent"
+                                              ToolTip.Tip="Táhni pro změnu šířky panelu uzlu">
+                                    <!-- A visible grip: a fully transparent splitter was there but nobody could find it. -->
+                                    <GridSplitter.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}">
+                                                <Border Width="4" Height="40" CornerRadius="2" Background="{DynamicResource BorderStrong}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </GridSplitter.Template>
+                                </GridSplitter>
+                                <Border x:Name="InspectorHost" Grid.Column="2" Classes="card" Padding="0">
+                                    <DockPanel x:Name="InspectorPanel">
+                                        <DockPanel x:Name="InspectorHeader" DockPanel.Dock="Top" Margin="14,10,10,0" Background="Transparent">
+                                            <Button DockPanel.Dock="Right" Classes="ghost small" Padding="6,3" Click="OnToggleInspectorFloat"
+                                                    ToolTip.Tip="{Binding InspectorFloatTip}">
+                                                <Panel>
+                                                    <ic:SymbolIcon Symbol="WindowNew" FontSize="15" IsVisible="{Binding !IsInspectorFloating}" />
+                                                    <ic:SymbolIcon Symbol="PanelRight" FontSize="15" IsVisible="{Binding IsInspectorFloating}" />
+                                                </Panel>
+                                            </Button>
+                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <ic:SymbolIcon Symbol="PanelRightContract" FontSize="15" Foreground="{DynamicResource MutedText}" />
+                                                <TextBlock Text="Detail uzlu" Classes="section" Margin="0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    <Panel>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsVisible="{Binding !HasSelection}">
+                                            <ic:SymbolIcon Symbol="CursorClick" FontSize="32" Foreground="{DynamicResource MutedText}" HorizontalAlignment="Center" />
+                                            <TextBlock Classes="hint" Text="Vyber uzel v grafu." HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                        <ScrollViewer Padding="12" IsVisible="{Binding HasSelection}">
+                                            <ContentControl Content="{Binding SelectedNode}">
+                                                <ContentControl.ContentTemplate>
+                                                    <DataTemplate x:DataType="vm:FlowNodeViewModel">
+                                                        <StackPanel Spacing="4">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Classes="ghost small danger" ToolTip.Tip="Smazat uzel"
+                                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveNodeCommand}"
+                                                                        IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsIdle}">
+                                                                    <ic:SymbolIcon Symbol="Delete" FontSize="16" />
+                                                                </Button>
+                                                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                                    <Border Width="30" Height="30" CornerRadius="8" Background="{Binding Badge}">
+                                                                        <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding KindLabel}" FontWeight="SemiBold" FontSize="14" />
+                                                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                            <Ellipse Width="7" Height="7" Fill="{Binding StateBrush}" VerticalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </DockPanel>
+
+                                                            <!-- What this node's tool session spent, as the tool reported it (nothing estimated). -->
+                                                            <DockPanel IsVisible="{Binding HasUsage}" Margin="0,2,0,0"
+                                                                        ToolTip.Tip="Hlášeno nástrojem. Claude: tokeny, ekvivalent ceny API (předplatné Max ji neplatí, čerpá z limitů) a stav 5h a týdenního limitu účtu; přírůstek limitu zahrnuje i souběžně běžící uzly. Codex a Antigravity hlásí jen tokeny.">
+                                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="DataUsage" IconVariant="Regular" FontSize="14" Opacity="0.7"
+                                                                               VerticalAlignment="Top" Margin="0,1,6,0" />
+                                                                <TextBlock Text="{Binding UsageText}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                                                            </DockPanel>
+
+                                                            <!-- What the node will probably spend, from earlier runs' nodes (never computed from the prompt). -->
+                                                            <DockPanel IsVisible="{Binding HasEstimate}" Margin="0,2,0,0"
+                                                                        ToolTip.Tip="Odhad z dokončených uzlů minulých běhů se stejným nástrojem, druhem uzlu a modelem (při méně než 3 uzlech z širší skupiny). Medián a rozpětí, ve kterém byla většina z nich. Pohyb 5h okna zahrnuje i souběžně běžící uzly a tvoje vlastní používání účtu mezitím, takže je to hrubý odhad.">
+                                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Gauge" IconVariant="Regular" FontSize="14" Opacity="0.7"
+                                                                               VerticalAlignment="Top" Margin="0,1,6,0" />
+                                                                <TextBlock Text="{Binding EstimateText, StringFormat='Odhad: {0}'}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                                                            </DockPanel>
+
+                                                            <!-- Step into the node's own tool session, interactively, in a terminal window. -->
+                                                            <DockPanel IsVisible="{Binding HasSession}" Margin="0,4,0,0">
+                                                                <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).EnterSessionCommand}" CommandParameter="{Binding}"
+                                                                        ToolTip.Tip="Otevře session uzlu v jeho vlastním CLI (claude / codex / agy) v okně terminálu, ve složce repozitáře. Mluvíš se stejným agentem, který práci dělal; ukončíš ho /exit. Dokud je otevřená, továrna do ní opravy neposílá. Ne, když uzel právě běží.">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="WindowConsole" IconVariant="Regular" FontSize="15" /><TextBlock Text="Vstoupit do session" VerticalAlignment="Center" /></StackPanel>
+                                                                </Button>
+                                                                <TextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                            </DockPanel>
+
+                                                            <!-- Continuing a past run: take this finished node over, or run it (and what follows) again. -->
+                                                            <Border Classes="card" Margin="0,8,0,0" IsVisible="{Binding CanRerun}">
+                                                                <DockPanel>
+                                                                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleRerunCommand}" CommandParameter="{Binding}">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowClockwise" IconVariant="Regular" FontSize="15" /><TextBlock Text="{Binding RerunButton}" VerticalAlignment="Center" /></StackPanel>
+                                                                    </Button>
+                                                                    <TextBlock Text="{Binding RerunText}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                            </Border>
+
+                                                            <CheckBox IsVisible="{Binding IsImplement}" IsChecked="{Binding UsesBrowser}" Margin="0,4,0,0"
+                                                                      Content="Prohlížeč továrny (živě v Průběhu)"
+                                                                      ToolTip.Tip="Továrna uzlu spustí vlastní Chrome a agent má použít ten; v Průběhu → session uzlu → Prohlížeč uvidíš živý obraz a konzoli a můžeš zapnout zvuk (začíná ztlumený). Bez zaškrtnutí se rozhoduje podle textu plánu." />
+
+                                                            <!-- The user's stop: decide here while the flow waits. -->
+                                                            <Border Classes="callout warn" Margin="0,8,0,0" IsVisible="{Binding IsWaiting}">
+                                                                <StackPanel Spacing="6">
+                                                                    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
+                                                                               Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApprovalQuestion}" />
+                                                                    <TextBox Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApprovalFeedback}"
+                                                                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" PlaceholderText="Odpovědi a poznámky ke schválení, nebo co opravit" />
+                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                        <Button Classes="accent"
+                                                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApproveCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Checkmark" IconVariant="Regular" FontSize="16" /><TextBlock Text="{Binding ApproveLabel}" VerticalAlignment="Center" /></StackPanel></Button>
+                                                                        <Button
+                                                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SendBackCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" IconVariant="Regular" FontSize="16" /><TextBlock Text="{Binding RejectLabel}" VerticalAlignment="Center" /></StackPanel></Button>
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </Border>
+
+                                                            <!-- Porada s modely: ask every connected tool before deciding (MainViewModel.Consult.cs). -->
+                                                            <Border Classes="card" Margin="0,8,0,0" Padding="14" IsVisible="{Binding IsWaiting}">
+                                                                <StackPanel Spacing="10">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                        <ic:SymbolIcon Symbol="PeopleChat" FontSize="18" Foreground="{DynamicResource AccentEdge}" />
+                                                                        <TextBlock Text="Porada s modely" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                                                        <ic:SymbolIcon Classes="info" Symbol="Info" VerticalAlignment="Center"
+                                                                                       ToolTip.Tip="Než rozhodneš, zeptej se připojených nástrojů najednou; u každého vybereš, jestli se ho ptát, model a effort (jak důkladně přemýšlí). Každý dostane stejné podklady jako uzel (flow, předávky, změny), jen čte, a odpovědi uvidíš vedle sebe. Při doptávání vidí každý i odpovědi ostatních. Celá porada půjde s tvým rozhodnutím do předávky dalším krokům." />
+                                                                    </StackPanel>
+                                                                    <!-- Who is asked, with which model and effort (ConsultChoice). -->
+                                                                    <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultChoices}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:ConsultChoice">
+                                                                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                                                                                    <CheckBox IsChecked="{Binding IsAsked}" VerticalAlignment="Center" ToolTip.Tip="Zeptat se tohoto nástroje">
+                                                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                                                            <Ellipse Width="9" Height="9" Fill="{Binding Badge}" VerticalAlignment="Center" />
+                                                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                                        </StackPanel>
+                                                                                    </CheckBox>
+                                                                                    <ComboBox Grid.Column="1" Width="190" Margin="8,0,0,0" IsEnabled="{Binding IsAsked}"
+                                                                                              ItemsSource="{Binding Models.Options}" SelectedItem="{Binding Models.Selected}" ToolTip.Tip="Model">
+                                                                                        <ComboBox.ItemTemplate>
+                                                                                            <DataTemplate x:DataType="plugins:ModelOption">
+                                                                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                                                                            </DataTemplate>
+                                                                                        </ComboBox.ItemTemplate>
+                                                                                    </ComboBox>
+                                                                                    <ComboBox Grid.Column="2" Width="130" Margin="8,0,0,0" IsVisible="{Binding HasEffort}" IsEnabled="{Binding IsAsked}"
+                                                                                              ItemsSource="{Binding EffortOptions}" SelectedItem="{Binding Effort}" ToolTip.Tip="Effort: jak dlouho model přemýšlí. Vyšší = důkladnější, pomalejší a dražší." />
+                                                                                </Grid>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultMembersText}" />
+                                                                    <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultRounds}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:ConsultRoundRow">
+                                                                                <StackPanel Spacing="8" Margin="0,0,0,12">
+                                                                                    <Border Classes="chip" HorizontalAlignment="Left">
+                                                                                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Question}" />
+                                                                                    </Border>
+                                                                                    <ItemsControl ItemsSource="{Binding Answers}">
+                                                                                        <ItemsControl.ItemsPanel>
+                                                                                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                                                                        </ItemsControl.ItemsPanel>
+                                                                                        <ItemsControl.ItemTemplate>
+                                                                                            <DataTemplate x:DataType="vm:ConsultAnswerRow">
+                                                                                                <Border Classes="panel" Margin="0,0,8,0" Padding="12" VerticalAlignment="Stretch">
+                                                                                                    <StackPanel Spacing="8">
+                                                                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                                                                            <Ellipse Width="9" Height="9" Fill="{Binding Badge}" VerticalAlignment="Center" />
+                                                                                                            <TextBlock Text="{Binding Member}" FontWeight="SemiBold" FontSize="12.5" />
+                                                                                                        </StackPanel>
+                                                                                                        <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
+                                                                                                            <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" />
+                                                                                                            <TextBlock Classes="hint" Text="přemýšlí…" />
+                                                                                                        </StackPanel>
+                                                                                                        <controls:MarkdownView Markdown="{Binding Text}" FontSize="12.5" IsVisible="{Binding IsDone}" />
+                                                                                                        <TextBlock Classes="error" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Failed}" Text="{Binding Error}" />
+                                                                                                    </StackPanel>
+                                                                                                </Border>
+                                                                                            </DataTemplate>
+                                                                                        </ItemsControl.ItemTemplate>
+                                                                                    </ItemsControl>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                    <TextBox Classes="composer" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultQuestion}"
+                                                                             Tag="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultCommand}"
+                                                                             PlaceholderText="Zeptej se vybraných modelů, třeba: Je návrh bezpečný? Co bys vrátil?" />
+                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                        <Button Classes="accent" ToolTip.Tip="Odeslat (Ctrl+Enter)" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultCommand}">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Send" IconVariant="Regular" FontSize="15" /><TextBlock Text="Zeptat se vybraných" VerticalAlignment="Center" /></StackPanel>
+                                                                        </Button>
+                                                                        <Button Classes="ghost" Content="Zrušit"
+                                                                                IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultCommand.IsRunning}"
+                                                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultCancelCommand}" />
+                                                                        <TextBlock Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                                                   Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultStatus}" />
+                                                                        <TextBlock Classes="hint" VerticalAlignment="Center" Text="Ctrl+Enter odešle"
+                                                                                   IsVisible="{Binding !$parent[Window].((vm:MainViewModel)DataContext).ConsultCommand.IsRunning}" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </Border>
+
+                                                            <StackPanel Spacing="4" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsIdle}">
+                                                                <TextBlock Classes="section" Text="Název" />
+                                                                <TextBox Text="{Binding Title}" />
+
+                                                                <StackPanel IsVisible="{Binding HasTool}" Spacing="4">
+                                                                    <TextBlock Classes="section" Text="Nástroj a model" />
+                                                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding PluginOptions}" SelectedItem="{Binding Plugin}">
+                                                                        <ComboBox.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:PluginViewModel">
+                                                                                <TextBlock Text="{Binding DisplayName}" />
+                                                                            </DataTemplate>
+                                                                        </ComboBox.ItemTemplate>
+                                                                    </ComboBox>
+                                                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Models.Options}" SelectedItem="{Binding Models.Selected}">
+                                                                        <ComboBox.ItemTemplate>
+                                                                            <DataTemplate x:DataType="plugins:ModelOption">
+                                                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                                                            </DataTemplate>
+                                                                        </ComboBox.ItemTemplate>
+                                                                    </ComboBox>
+                                                                    <TextBlock Classes="hint" Text="{Binding Models.Selected.Description}"
+                                                                               IsVisible="{Binding Models.Selected.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                                    <DockPanel IsVisible="{Binding HasModes}">
+                                                                        <TextBlock Classes="label" Text="Režim" />
+                                                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}"
+                                                                                  PlaceholderText="výchozí režim nástroje" />
+                                                                    </DockPanel>
+                                                                    <TextBlock Classes="hint error" IsVisible="{Binding IsDangerousMode}" TextWrapping="Wrap"
+                                                                               Text="Režim bez omezení: nástroj smí spouštět libovolné příkazy a měnit soubory i mimo repozitář, bez ptaní. Jen pro repozitář, kterému věříš; před spuštěním se zeptám." />
+                                                                </StackPanel>
+
+                                                                <TextBlock Classes="section" Text="Plán" />
+                                                                <TextBox Text="{Binding Instruction}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" MaxHeight="420" />
+                                                                <TextBlock Classes="hint" Text="{Binding Reason, StringFormat='Proč tento nástroj: {0}'}"
+                                                                           IsVisible="{Binding Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                                <Border Classes="callout" Padding="10,6" Margin="0,6,0,0" IsVisible="{Binding Sketch}">
+                                                                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                                               Text="Zatím náčrt. Podrobný plán dostane po kontrole, až doběhnou uzly před ním, podle toho, co skutečně udělaly." />
+                                                                </Border>
+
+                                                                <TextBlock Classes="section" Text="Očekávaný výsledek" />
+                                                                <TextBox Text="{Binding Expected}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="200"
+                                                                         PlaceholderText="Co musí platit, když krok dopadne podle plánu" />
+
+                                                                <TextBlock Classes="section" Text="Čeká na" />
+                                                                <ItemsControl ItemsSource="{Binding DependencyChoices}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:DependencyChoice">
+                                                                            <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Node.Title}" />
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <TextBlock Classes="hint" Text="Bez závislostí uzel začne hned, souběžně s ostatními takovými uzly." />
+
+                                                                <DockPanel Margin="0,16,0,6">
+                                                                    <Button DockPanel.Dock="Right" Classes="ghost small" Content="Složka kontextu"
+                                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenContextFolderCommand}"
+                                                                            ToolTip.Tip="Otevře .agent-factory/context v repozitáři: flow.md a předávky uzlů." />
+                                                                    <TextBlock Classes="section" Margin="0" Text="Kontext" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                                <TextBlock Text="{Binding ContextIn}" TextWrapping="Wrap" FontSize="12" />
+                                                                <TextBlock Text="{Binding ContextOut}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" Opacity="0.8" />
+                                                                <Border Classes="card" Margin="0,6,0,0" Padding="10,8" IsVisible="{Binding HasHandoff}">
+                                                                    <DockPanel>
+                                                                        <Button DockPanel.Dock="Top" HorizontalAlignment="Right" Padding="6,2" FontSize="11.5" Margin="0,0,0,4"
+                                                                                Click="OnOpenMarkdown" ToolTip.Tip="Otevře předávku v samostatném okně">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="4"><ic:SymbolIcon Symbol="Open" IconVariant="Regular" FontSize="14" /><TextBlock Text="Otevřít" VerticalAlignment="Center" /></StackPanel>
+                                                                        </Button>
+                                                                        <ScrollViewer MaxHeight="340">
+                                                                            <controls:MarkdownView Markdown="{Binding HandoffText}" FontSize="12.5" Margin="0,0,10,0" />
+                                                                        </ScrollViewer>
+                                                                    </DockPanel>
+                                                                </Border>
+
+                                                                <StackPanel IsVisible="{Binding HasLoop}" Spacing="4">
+                                                                    <TextBlock Classes="section" Text="Opravy vrací" />
+                                                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LoopOptions}" SelectedItem="{Binding LoopTo}">
+                                                                        <ComboBox.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:FlowNodeViewModel">
+                                                                                <TextBlock Text="{Binding Title}" />
+                                                                            </DataTemplate>
+                                                                        </ComboBox.ItemTemplate>
+                                                                    </ComboBox>
+                                                                </StackPanel>
+
+                                                                <StackPanel IsVisible="{Binding IsImages}" Spacing="4">
+                                                                    <TextBlock Classes="section" Text="Obrázky" />
+                                                                    <ItemsControl ItemsSource="{Binding ImageRows}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:ImageRowViewModel">
+                                                                                <StackPanel Spacing="4" Margin="0,0,0,8">
+                                                                                    <TextBox Text="{Binding Prompt}" PlaceholderText="Prompt pro obrázek" AcceptsReturn="True" TextWrapping="Wrap" />
+                                                                                    <DockPanel>
+                                                                                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" ToolTip.Tip="Odebrat" Padding="6,4"
+                                                                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveImageCommand}"
+                                                                                                CommandParameter="{Binding}"><ic:SymbolIcon Symbol="Dismiss" FontSize="14" /></Button>
+                                                                                        <TextBox Text="{Binding OutputPath}" ToolTip.Tip="Cesta v repozitáři" />
+                                                                                    </DockPanel>
+                                                                                    <DockPanel>
+                                                                                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Padding="6,4"
+                                                                                                ToolTip.Tip="Vybrat obrázky z repozitáře jako předlohy"
+                                                                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PickReferencesCommand}"
+                                                                                                CommandParameter="{Binding}"><ic:SymbolIcon Symbol="ImageMultiple" FontSize="14" /></Button>
+                                                                                        <TextBox Text="{Binding References}" TextWrapping="Wrap"
+                                                                                                 PlaceholderText="Předlohy: cesty v repozitáři, oddělené čárkou"
+                                                                                                 ToolTip.Tip="Existující obrázky, které model dostane jako předlohu: postavy, kostýmy, místa, styl, sousední panely. Až 6; může to být i obrázek vygenerovaný dřív v tomto uzlu." />
+                                                                                    </DockPanel>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                    <Button Content="+ Přidat obrázek"
+                                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AddImageCommand}"
+                                                                            CommandParameter="{Binding}" />
+                                                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="Bez obrázků uzel jen generuje to, o co si implementace během práce řekne. Obrázky jdou po sobě, takže pozdější může mít za předlohu dřívější." />
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ContentControl.ContentTemplate>
+                                            </ContentControl>
+                                        </ScrollViewer>
+                                    </Panel>
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- The inspector floating over the graph, inside this window: dragged by its header, resized by
+                                     the corner grip (owner, 2026-11-20: floating "v kontextu toho okna", not a separate window).
+                                     The canvas has no background, so it never takes clicks meant for the graph. -->
+                                <Canvas x:Name="InspectorLayer" Grid.Column="0" Grid.ColumnSpan="3" ClipToBounds="True">
+                                    <Canvas.Styles>
+                                        <!-- Invisible grab strips on the floating panel's edges, half outside its border. -->
+                                        <Style Selector="Thumb.edge">
+                                            <Setter Property="Template">
+                                                <ControlTemplate>
+                                                    <Border Background="Transparent" />
+                                                </ControlTemplate>
+                                            </Setter>
+                                        </Style>
+                                    </Canvas.Styles>
+                                    <Border x:Name="FloatingInspector" IsVisible="False" CornerRadius="12" BorderThickness="1"
+                                            BorderBrush="{DynamicResource BorderStrong}" Background="{DynamicResource PanelBackground}"
+                                            BoxShadow="0 16 40 0 #40000000">
+                                        <Panel>
+                                            <Decorator x:Name="FloatingInspectorHost" />
+                                            <Thumb x:Name="InspectorResizeLeft" Classes="edge" Width="8" Margin="-4,12,0,12"
+                                                   HorizontalAlignment="Left" VerticalAlignment="Stretch" Cursor="SizeWestEast" />
+                                            <Thumb x:Name="InspectorResizeRight" Classes="edge" Width="8" Margin="0,12,-4,12"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Stretch" Cursor="SizeWestEast" />
+                                            <Thumb x:Name="InspectorResizeBottom" Classes="edge" Height="8" Margin="12,0,12,-4"
+                                                   HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Cursor="SizeNorthSouth" />
+                                            <Thumb x:Name="InspectorResizeBottomLeft" Classes="edge" Width="14" Height="14" Margin="-4,0,0,-4"
+                                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="BottomLeftCorner" />
+                                            <Thumb x:Name="InspectorResizeGrip" Width="18" Height="18" Margin="0,0,2,2"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="BottomRightCorner"
+                                                   ToolTip.Tip="Táhni pro změnu velikosti">
+                                                <Thumb.Template>
+                                                    <ControlTemplate>
+                                                        <Border Background="Transparent">
+                                                            <Path Data="M 14,4 L 4,14 M 14,9 L 9,14" Stroke="#99808080" StrokeThickness="1.5" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Panel>
+                                    </Border>
+                                </Canvas>
+                            </Grid>
+                        </TabItem>
+
+                        <TabItem Header="Průběh">
+                            <DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" TextWrapping="Wrap"
+                                       IsVisible="{Binding CostText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <!-- Sessions (owner, 2026-11-21): the whole run or one node; for a node its log, its browser live, its
+                                 images. Panels with clear 1 px edges ("hezky a moderně s jasnými hranami"). -->
+                            <Grid ColumnDefinitions="250,10,*" Margin="0,4,0,0">
+                                <Border Classes="panel">
+                                    <DockPanel>
+                                        <Border Classes="panelHeader" DockPanel.Dock="Top">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding RunSessions.Sessions.Count}" VerticalAlignment="Center" />
+                                                <TextBlock Classes="caption" Text="SESSIONS" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ListBox Classes="sessions" ItemsSource="{Binding RunSessions.Sessions}" SelectedItem="{Binding RunSessions.SelectedSession}"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SessionRow">
+                                                    <Grid ColumnDefinitions="4,*,Auto" Margin="0">
+                                                        <Border CornerRadius="8,0,0,8" Background="{Binding Node.Badge, FallbackValue={StaticResource ReviewerBrush}}" />
+                                                        <StackPanel Grid.Column="1" Margin="10,8,6,8" Spacing="3">
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsWholeRun}">
+                                                                <Ellipse Width="7" Height="7" Fill="{Binding Node.StateBrush, FallbackValue=Gray}" VerticalAlignment="Center" />
+                                                                <TextBlock Classes="muted" Text="{Binding Node.StateText, FallbackValue=''}" />
+                                                            </StackPanel>
+                                                            <TextBlock Classes="muted" Text="všechny uzly a celý log" IsVisible="{Binding IsWholeRun}" />
+                                                            <Border Classes="chip" HorizontalAlignment="Left" IsVisible="{Binding Node.HasUsage, FallbackValue=False}">
+                                                                <TextBlock Text="{Binding Node.UsageShort, FallbackValue=''}" FontSize="11" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2" Margin="0,8,10,0" VerticalAlignment="Top" CornerRadius="6" Padding="5,3"
+                                                                Background="{DynamicResource RowSelected}" IsVisible="{Binding HasBrowser}"
+                                                                ToolTip.Tip="Uzel má prohlížeč továrny: živý obraz v záložce Prohlížeč">
+                                                            <ic:SymbolIcon Symbol="Globe" FontSize="14" Foreground="{DynamicResource AccentEdge}" />
+                                                        </Border>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Classes="panel">
+                                    <DockPanel>
+                                        <Border Classes="panelHeader" DockPanel.Dock="Top">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding RunSessions.SessionTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="muted" Text="{Binding RunSessions.SessionSubtitle}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TabControl Classes="segmented">
+                                            <TabItem Header="Log">
+                                                <Panel>
+                                                    <TextBlock Text="Tady uvidíš, co dělají jednotlivé uzly flow: návrh, implementace, review, obrázky a schválení. Vlevo vyber uzel a uvidíš jen jeho session."
+                                                               Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+                                                               TextAlignment="Center" IsVisible="{Binding !RunSessions.Events.Count}" />
+                                                    <Border BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,1,0,0">
+                    <ListBox x:Name="EventsList" ItemsSource="{Binding RunSessions.Events}" Background="Transparent"
+                                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                                    <ListBox.Styles>
+                                                                        <Style Selector="ListBoxItem">
+                                                                            <Setter Property="Padding" Value="6,3" />
+                                                                            <Setter Property="MinHeight" Value="0" />
+                                                                        </Style>
+                                                                    </ListBox.Styles>
+                                                                    <ListBox.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:EventRow">
+                                                                            <Grid ColumnDefinitions="62,92,*">
+                                                                                <TextBlock Classes="mono" Text="{Binding Time}" Opacity="0.55" Margin="0,1,0,0" />
+                                                                                <Border Grid.Column="1" CornerRadius="4" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                                        Background="{Binding Badge}">
+                                                                                    <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                                                                                </Border>
+                                                                                <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" Margin="6,0,0,0"
+                                                                                           Classes.mono="{Binding IsTool}"
+                                                                                           Classes.error="{Binding IsError}"
+                                                                                           Classes.warning="{Binding IsWarning}"
+                                                                                           Classes.success="{Binding IsSuccess}" />
+                                                                            </Grid>
+                                                                        </DataTemplate>
+                                                                    </ListBox.ItemTemplate>
+                                                                </ListBox>
+                                                    </Border>
+                                                </Panel>
+                                            </TabItem>
+                                            <TabItem Header="Prohlížeč">
+                                                <Panel>
+                                                    <TextBlock Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" TextAlignment="Center"
+                                                               IsVisible="{Binding !RunSessions.ShowsBrowser}"
+                                                               Text="Vyber vlevo uzel s ikonou zeměkoule. Uzlu, který potřebuje prohlížeč (hraní hry, kontrola UI, snímky), spustí továrna vlastní Chrome; tady pak živě uvidíš, co v něm agent dělá, jeho konzoli, a tlačítkem si pustíš zvuk (hudbu hry, video)." />
+                                                    <Grid RowDefinitions="*,10,190" Margin="10,0,10,10" IsVisible="{Binding RunSessions.ShowsBrowser}">
+                                                        <!-- The page: a frame with an address bar, the live picture on a dark viewport. -->
+                                                        <Border Classes="panel">
+                                                            <DockPanel>
+                                                                <Border Classes="panelHeader" DockPanel.Dock="Top" Padding="10,6">
+                                                                    <DockPanel>
+                                                                        <Border DockPanel.Dock="Left" CornerRadius="5" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                                Background="#1F2E9E6B" BorderBrush="#2E9E6B" BorderThickness="1" IsVisible="{Binding RunSessions.IsLive}">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                                <Ellipse Width="7" Height="7" Fill="#2E9E6B" VerticalAlignment="Center" />
+                                                                                <TextBlock Text="ŽIVĚ" FontSize="10.5" FontWeight="Bold" Foreground="#2E9E6B" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <Border DockPanel.Dock="Right" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                                BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                                                                IsVisible="{Binding RunSessions.SelectedSession.ShowsMutedBadge, FallbackValue=False}"
+                                                                                ToolTip.Tip="Tenhle prohlížeč běží natrvalo bez zvuku: přepínač zvuku se do něj nepodařilo načíst (starší Chrome nebo Edge).">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                                <ic:SymbolIcon Symbol="SpeakerMute" FontSize="13" Foreground="{DynamicResource MutedText}" />
+                                                                                <TextBlock Text="bez zvuku" FontSize="11" Foreground="{DynamicResource MutedText}" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <!-- The sound switch: every factory browser starts muted; the sound plays on this PC's speakers. -->
+                                                                        <Button DockPanel.Dock="Right" Classes="small" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                                Classes.accent="{Binding !RunSessions.SelectedSession.IsMuted, FallbackValue=False}"
+                                                                                IsVisible="{Binding RunSessions.SelectedSession.CanSwitchSound, FallbackValue=False}"
+                                                                                IsEnabled="{Binding !RunSessions.SelectedSession.IsSwitchingSound, FallbackValue=False}"
+                                                                                Command="{Binding RunSessions.ToggleSoundCommand}"
+                                                                                ToolTip.Tip="Zvuk stránky (hudba hry, video) z reproduktorů tohoto počítače. Prohlížeč každého uzlu začíná ztlumený a nastavení platí jen pro tento uzel.">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                                <ic:SymbolIcon Symbol="SpeakerMute" FontSize="14" IsVisible="{Binding RunSessions.SelectedSession.IsMuted, FallbackValue=True}" />
+                                                                                <ic:SymbolIcon Symbol="Speaker2" FontSize="14" IsVisible="{Binding !RunSessions.SelectedSession.IsMuted, FallbackValue=False}" />
+                                                                                <TextBlock Text="{Binding RunSessions.SelectedSession.SoundLabel, FallbackValue=''}" FontSize="12" VerticalAlignment="Center" />
+                                                                            </StackPanel>
+                                                                        </Button>
+                                                                        <Border CornerRadius="6" Padding="10,4" Background="{DynamicResource PanelBackground}"
+                                                                                BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+                                                                            <TextBlock Text="{Binding RunSessions.BrowserPage}" Classes="mono" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                                        </Border>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                                <Panel Background="{DynamicResource ViewportBackground}">
+                                                                    <Image Source="{Binding RunSessions.BrowserFrame}" Stretch="Uniform" Margin="8" />
+                                                                    <TextBlock Text="{Binding RunSessions.BrowserStatus}" Foreground="#9AA1AC" FontSize="12" TextWrapping="Wrap" MaxWidth="420"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                                                               IsVisible="{Binding !RunSessions.IsLive}" />
+                                                                    <Border Classes="callout warn" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12"
+                                                                            IsVisible="{Binding RunSessions.SelectedSession.SoundNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+                                                                        <TextBlock Text="{Binding RunSessions.SelectedSession.SoundNote, FallbackValue=''}" TextWrapping="Wrap" FontSize="12" />
+                                                                    </Border>
+                                                                </Panel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                        <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="Transparent" />
+                                                        <!-- The page's console. -->
+                                                        <Border Grid.Row="2" Classes="panel">
+                                                            <DockPanel>
+                                                                <Border Classes="panelHeader" DockPanel.Dock="Top" Padding="12,6">
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding RunSessions.ConsoleLines.Count}" />
+                                                                        <TextBlock Classes="caption" Text="KONZOLE" />
+                                                                    </DockPanel>
+                                                                </Border>
+                                                                <ListBox ItemsSource="{Binding RunSessions.ConsoleLines}" Background="{DynamicResource ConsoleBackground}"
+                                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                                    <ListBox.Styles>
+                                                                        <Style Selector="ListBoxItem">
+                                                                            <Setter Property="Padding" Value="10,1" />
+                                                                            <Setter Property="MinHeight" Value="0" />
+                                                                        </Style>
+                                                                    </ListBox.Styles>
+                                                                    <ListBox.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:ConsoleRow">
+                                                                            <SelectableTextBlock Text="{Binding Text}" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="11.5"
+                                                                                                 TextWrapping="Wrap" Classes.error="{Binding IsError}" Classes.warning="{Binding IsWarning}" />
+                                                                        </DataTemplate>
+                                                                    </ListBox.ItemTemplate>
+                                                                </ListBox>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </Grid>
+                                                </Panel>
+                                            </TabItem>
+                                            <TabItem Header="Obrázky">
+                                                <Panel>
+                                                    <TextBlock Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" TextAlignment="Center"
+                                                               IsVisible="{Binding !RunSessions.Images.Count}"
+                                                               Text="Obrázky této session: co si nástroj vygeneroval nebo nasnímal. Všechny obrázky běhu jsou v záložce Obrázky nahoře." />
+                                                    <ScrollViewer Padding="6,0,6,6">
+                                                        <ItemsControl ItemsSource="{Binding RunSessions.Images}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="core:GeneratedImage">
+                                                                    <Border Classes="panel" Width="220" Margin="4" ToolTip.Tip="{Binding FullPath}">
+                                                                        <StackPanel>
+                                                                            <Button Padding="0" Background="{DynamicResource ViewportBackground}" BorderThickness="0" CornerRadius="0"
+                                                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenImageCommand}" CommandParameter="{Binding}">
+                                                                                <Image Source="{Binding FullPath, Converter={StaticResource PathToBitmap}}" Height="170" Stretch="Uniform" />
+                                                                            </Button>
+                                                                            <Border BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,1,0,0" Padding="10,6">
+                                                                                <TextBlock Classes="mono" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </Panel>
+                                            </TabItem>
+                                        </TabControl>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                            </DockPanel>
+                        </TabItem>
+
+                        <!-- No Review tab (owner, 2026-11-20: "nerozumím, na co máme review panel… může pryč"): a review's
+                             verdict and findings are in its node's handoff (Kontext in the inspector) and in Průběh. -->
+                        <TabItem Header="Obrázky">
+                            <Panel>
+                            <TextBlock Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" TextAlignment="Center"
+                                       IsVisible="{Binding !GeneratedImages.Count}"
+                                       Text="Tady budou obrázky, které běh vytvořil: z uzlu Obrázky, soubory obrázků, které agenti zapsali do repozitáře, obrázky, které si Codex vygeneroval sám, a snímky obrazovky z Antigravity. Doplňují se po každém uzlu." />
+                            <ScrollViewer Padding="8">
+                                <ItemsControl ItemsSource="{Binding GeneratedImages}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="core:GeneratedImage">
+                                            <Border Classes="card" Width="240" Margin="6">
+                                                <StackPanel Spacing="4" ToolTip.Tip="{Binding FullPath}">
+                                                    <Button Padding="0" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenImageCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Otevřít v prohlížeči obrázků">
+                                                        <Image Source="{Binding FullPath, Converter={StaticResource PathToBitmap}}" Height="200" Stretch="Uniform" />
+                                                    </Button>
+                                                    <TextBlock Classes="mono" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Prompt}" TextWrapping="Wrap" FontSize="11.5" Opacity="0.7" MaxHeight="48" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            </Panel>
+                        </TabItem>
+
+                        <TabItem Header="Diff">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" />
+                                <controls:DiffView Diff="{Binding DiffText}" RepoPath="{Binding RepoPath}" />
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </Panel>
+
+            <!-- ============================== HISTORIE ============================== -->
+            <!-- ============================== ÚLOHY ============================== -->
+            <Panel IsVisible="{Binding IsTasksTab}">
+                <Border Classes="card" Margin="0,4,0,10" Padding="0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Padding="18,14" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsIdle}">
+                                    <Button Command="{Binding ImportFlowCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowImport" FontSize="16" /><TextBlock Text="Importovat flow" VerticalAlignment="Center" /></StackPanel></Button>
+                                    <Button Classes="accent" Command="{Binding NewTaskCommand}" Click="ShowFactoryAfterNewTask"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="16" /><TextBlock Text="Nová úloha" VerticalAlignment="Center" /></StackPanel></Button>
+                                </StackPanel>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="title" Text="Úlohy" />
+                                    <TextBlock Classes="hint" Text="Každá úloha má svůj repozitář, zadání a flow. Otevřená se upravuje a spouští v Továrně." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Top" Padding="18,12,18,4">
+                            <TextBox Text="{Binding TaskFilter}" PlaceholderText="Hledat podle názvu, repozitáře nebo zadání" MaxWidth="520" HorizontalAlignment="Left" MinWidth="360" />
+                        </Border>
+                        <ScrollViewer Padding="18,8,18,18">
+                            <StackPanel>
+                                <TextBlock Classes="hint" Margin="0,8" Text="Žádná úloha neodpovídá hledání."
+                                           IsVisible="{Binding !TaskOverview.Count}" />
+                                <ItemsControl ItemsSource="{Binding TaskOverview}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TaskOverviewRow">
+                                            <Border Classes="panel" Classes.current="{Binding IsCurrent}" Padding="14,12" Margin="0,0,0,8">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                                    <StackPanel Spacing="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsNotRenaming}">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14.5" />
+                                                            <Border Classes="pill ok" IsVisible="{Binding IsCurrent}"><TextBlock Text="otevřená" FontSize="11" /></Border>
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsRenaming}">
+                                                            <TextBox Text="{Binding RenameText}" MinWidth="320" />
+                                                            <Button Classes="accent small" Content="Uložit" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).FinishRenameCommand}" CommandParameter="{Binding}" />
+                                                        </StackPanel>
+                                                        <TextBlock Classes="mono" FontSize="11.5" Foreground="{DynamicResource MutedText}" Text="{Binding Repo}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="12.5" Text="{Binding FlowText}" TextWrapping="Wrap" />
+                                                        <TextBlock Classes="hint" FontSize="12">
+                                                            <Run Text="{Binding LastRunText}" /><Run Text="  ·  " /><Run Text="{Binding UpdatedText}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                                                                IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsIdle}">
+                                                        <Button Classes="accent small" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenTaskCommand}" CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5"><ic:SymbolIcon Symbol="Open" FontSize="14" /><TextBlock Text="Otevřít" VerticalAlignment="Center" /></StackPanel>
+                                                        </Button>
+                                                        <Button Classes="small ghost" ToolTip.Tip="Přejmenovat" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartRenameCommand}" CommandParameter="{Binding}"><ic:SymbolIcon Symbol="Rename" FontSize="16" /></Button>
+                                                        <Button Classes="small ghost" ToolTip.Tip="Duplikovat (flow, zadání, repozitář; běhy zůstanou u původní)" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).DuplicateTaskCommand}" CommandParameter="{Binding}"><ic:SymbolIcon Symbol="Copy" FontSize="16" /></Button>
+                                                        <Button Classes="small ghost" ToolTip.Tip="Exportovat flow do souboru (bez repozitáře, jako šablonu)" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ExportTaskCommand}" CommandParameter="{Binding}"><ic:SymbolIcon Symbol="ArrowExport" FontSize="16" /></Button>
+                                                        <Button Classes="small ghost danger" ToolTip.Tip="Smazat úlohu a záznamy jejích běhů" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).DeleteTaskHereCommand}" CommandParameter="{Binding}"><ic:SymbolIcon Symbol="Delete" FontSize="16" /></Button>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Panel>
+
+            <Panel IsVisible="{Binding IsHistoryTab}">
+                <Grid Margin="0,4,0,10" ColumnDefinitions="330,12,*" DataContext="{Binding History}" x:DataType="vm:HistoryViewModel">
+                    <!-- Tasks and their runs -->
+                    <Border Grid.Column="0" Classes="card" Padding="12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,8">
+                            <Button DockPanel.Dock="Right" Classes="ghost small" Command="{Binding RefreshCommand}" ToolTip.Tip="Obnovit">
+                                <ic:SymbolIcon Symbol="ArrowSync" FontSize="15" />
+                            </Button>
+                            <TextBlock Text="Úlohy" Classes="subtitle" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}" MaxHeight="220">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TaskItem">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" Margin="0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                            <Button Classes="small" Content="Všechny běhy" Click="ShowAllRuns" />
+                            <Button Classes="small ghost danger" Content="Smazat úlohu" Command="{Binding DeleteTaskCommand}"
+                                    IsEnabled="{Binding SelectedTask, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource PanelBorder}" Margin="0,12,0,0" />
+                        <TextBlock DockPanel.Dock="Top" Classes="section" Text="Běhy" Margin="4,12,0,6" />
+                        <Panel>
+                            <TextBlock Classes="hint" Text="Zatím žádný běh. Spusť flow v Továrně a objeví se tady."
+                                       IsVisible="{Binding !Runs.Count}" TextAlignment="Center" VerticalAlignment="Center" />
+                            <ListBox ItemsSource="{Binding Runs}" SelectedItem="{Binding SelectedRun}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RunItem">
+                                        <DockPanel>
+                                            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="{Binding Icon}" IconVariant="Filled" FontSize="18" Width="26"
+                                                           Foreground="{Binding IconBrush}" VerticalAlignment="Center" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" Classes="hint" Margin="0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+                    </Border>
+
+                    <!-- Run detail -->
+                    <Border Grid.Column="2" Classes="card" Padding="16,14">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,4" IsVisible="{Binding HasRun}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                    <Button Classes="accent" Content="Pokračovat od stavu" Command="{Binding ResumeRunCommand}"
+                                            IsVisible="{Binding CanResumeRun}"
+                                            ToolTip.Tip="Otevře běh v Továrně ve stavu, ve kterém skončil: hotové uzly se přeskočí a jejich předávky se vrátí do kontextu, poběží padlé a nespuštěné. Kterýkoli hotový uzel můžeš v panelu uzlu pustit znovu („Spustit znovu“), padlému změnit nástroj nebo model." />
+                                    <Button Content="Navazující flow" Command="{Binding PlanFollowUpCommand}"
+                                            ToolTip.Tip="Založí novou úlohu ve stejném repozitáři a výchozí nástroj jí navrhne flow podle výsledků tohohle běhu: dostane předávky uzlů, tvoje schválení a poznámky a původní zadání." />
+                                    <Button Content="Otevřít v Továrně" Command="{Binding OpenInFactoryCommand}"
+                                            ToolTip.Tip="Načte graf a zadání tohohle běhu do jeho úlohy v Továrně, kde ho můžeš upravit a spustit znovu." />
+                                    <Button Classes="ghost danger" Command="{Binding DeleteRunCommand}" ToolTip.Tip="Smazat běh">
+                                        <ic:SymbolIcon Symbol="Delete" FontSize="16" />
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SelectedRun.Title}" Classes="title" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding RunSummary}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
+                        </StackPanel>
+                        <TabControl>
+                            <TabItem Header="Uzly a sessions">
+                                <ScrollViewer Padding="0,6,12,6">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                   Text="Implementační uzel si drží svou session nástroje. Napiš mu další pokyn a pokračuje v ní (warm): pamatuje si svůj plán, práci i předávky. Změny skončí v diffu tohohle běhu; nic se necommituje." />
+                                        <ItemsControl ItemsSource="{Binding Nodes}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:RunNodeViewModel">
+                                                    <Border Classes="card" Margin="0,0,0,8">
+                                                        <Grid ColumnDefinitions="5,*">
+                                                            <Border Background="{Binding Badge}" CornerRadius="3" />
+                                                            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="4">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Header}" Opacity="0.7" FontSize="12" />
+                                                                <DockPanel>
+                                                                    <Button DockPanel.Dock="Right" IsVisible="{Binding CanContinue}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                            Command="{Binding $parent[ItemsControl].((vm:HistoryViewModel)DataContext).EnterSessionCommand}"
+                                                                            CommandParameter="{Binding}"
+                                                                            ToolTip.Tip="Otevře session uzlu v jeho vlastním CLI (claude / codex / agy) v okně terminálu, ve složce repozitáře. Mluvíš se stejným agentem, který práci dělal; ukončíš ho /exit.">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="WindowConsole" IconVariant="Regular" FontSize="15" /><TextBlock Text="Vstoupit do session" VerticalAlignment="Center" /></StackPanel>
+                                                                    </Button>
+                                                                    <TextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                                <TextBlock Text="{Binding UsageText, StringFormat='Spotřeba: {0}'}" IsVisible="{Binding HasUsage}"
+                                                                           FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+                                                                <DockPanel IsVisible="{Binding CanContinue}" Margin="0,4,0,0">
+                                                                    <Button DockPanel.Dock="Right" Content="Pokračovat" Margin="6,0,0,0" VerticalAlignment="Bottom"
+                                                                            Command="{Binding $parent[ItemsControl].((vm:HistoryViewModel)DataContext).SendFollowUpCommand}"
+                                                                            CommandParameter="{Binding}" />
+                                                                    <TextBox Text="{Binding FollowUpText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54"
+                                                                             PlaceholderText="Další pokyn pro tenhle uzel, např. „přidej ještě testy na prázdný seznam“" />
+                                                                </DockPanel>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Classes="section" Text="Navázání" IsVisible="{Binding !!FollowUpLog.Count}" />
+                                        <ItemsControl ItemsSource="{Binding FollowUpLog}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="Log">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" Padding="6">
+                                    <SelectableTextBlock Text="{Binding LogText}" Classes="mono" FontSize="11.5" />
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="Diff">
+                                <controls:DiffView Diff="{Binding DiffText}" RepoPath="{Binding SelectedRun.Record.RepoPath, FallbackValue=''}" />
+                            </TabItem>
+                            <TabItem Header="Předávky">
+                                <ScrollViewer Padding="0,6,12,6">
+                                    <ItemsControl ItemsSource="{Binding Handoffs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="sessions:HandoffFile">
+                                                <Border Classes="card" Margin="0,0,0,8">
+                                                    <StackPanel Spacing="6">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right" Padding="6,2" FontSize="11.5" Click="OnOpenMarkdown"
+                                                                    ToolTip.Tip="Otevře předávku v samostatném okně">
+                                                                <StackPanel Orientation="Horizontal" Spacing="4"><ic:SymbolIcon Symbol="Open" IconVariant="Regular" FontSize="14" /><TextBlock Text="Otevřít" VerticalAlignment="Center" /></StackPanel>
+                                                            </Button>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Classes="mono" />
+                                                        </DockPanel>
+                                                        <controls:MarkdownView Markdown="{Binding Text}" FontSize="12.5" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="Úklid sessions">
+                                <DockPanel Margin="0,6,0,0">
+                                    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+                                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                   Text="Sessions, které v Claude Code, agy a Codexu založila továrna (podle záznamů běhů), a kolik zabírají. Tvoje vlastní sessions se tu neukazují a nemažou. Smazanou session už nejde navázat." />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Content="Najít sessions" Command="{Binding ScanToolSessionsCommand}" />
+                                            <Button Content="Smazat všechny nalezené" Command="{Binding DeleteAllToolSessionsCommand}" />
+                                            <TextBlock Text="{Binding ToolSessionsSummary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <ListBox ItemsSource="{Binding ToolSessions}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ToolSessionRow">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="Smazat" IsVisible="{Binding Exists}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                            Command="{Binding $parent[ListBox].((vm:HistoryViewModel)DataContext).DeleteToolSessionCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" VerticalAlignment="Center" Opacity="0.7" Margin="8,0,0,0" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" Margin="0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </TabItem>
+                        </TabControl>
+                    </DockPanel>
+                    </Border>
+                </Grid>
+            </Panel>
+
+            <!-- ============================== PLUGINY ============================== -->
+            <Panel IsVisible="{Binding IsPluginsTab}">
+                <ScrollViewer Padding="6,12,14,12">
+                    <StackPanel Spacing="14" MaxWidth="1240" HorizontalAlignment="Center">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Command="{Binding ProbeAllCommand}" VerticalAlignment="Top">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowSync" FontSize="16" /><TextBlock Text="Ověřit vše" VerticalAlignment="Center" /></StackPanel>
+                            </Button>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Nástroje a připojení" Classes="title" />
+                                <TextBlock Classes="hint" MaxWidth="760" HorizontalAlignment="Left"
+                                           Text="Každý plugin umí jednu nebo více věcí (implementace, review, obrázky, návrh flow). Kdo co dělá, určuje flow v záložce Továrna: navrhne ho výchozí nástroj a každý uzel můžeš upravit. Instalace a přihlášení běží přímo v aplikaci (systémový shell: PowerShell na Windows, bash na macOS a Linuxu) a výstup vidíš na kartě; přihlášení otevře jen prohlížeč. API klíče se ukládají šifrovaně pro tvůj účet Windows." />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Updates: tools and the app itself, behind the scenes. -->
+                        <Border Classes="card" Padding="16" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel">
+                            <StackPanel Spacing="12">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" OnContent="Automaticky na pozadí" OffContent="Automaticky na pozadí" IsChecked="{Binding AutoUpdate}" />
+                                    <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentSoft}" Margin="0,0,12,0">
+                                        <ic:SymbolIcon Symbol="ArrowCircleUp" FontSize="19" Foreground="{DynamicResource AccentEdge}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="Aktualizace" Classes="subtitle" VerticalAlignment="Center" />
+                                        <ic:SymbolIcon Classes="info" Symbol="Info"
+                                                       ToolTip.Tip="Nástroje (Claude Code, Antigravity, Codex) se aktualizují jednou za 12 hodin, jen když neběží flow ani návrh. Když nástroj odmítne model, protože je zastaralý, aplikace ho aktualizuje a krok zopakuje. Nová verze Agent Factory se stáhne z GitHub Releases přes tvoje přihlášené gh a nainstaluje se při zavření aplikace." />
+                                    </StackPanel>
+                                </DockPanel>
+                                <Grid ColumnDefinitions="*,12,*">
+                                    <Border Grid.Column="0" CornerRadius="10" Background="{DynamicResource SurfaceAlt}" Padding="12,10">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="small" Content="Aktualizovat" Command="{Binding UpdateToolsNowCommand}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="Nástroje" FontWeight="SemiBold" FontSize="12.5" />
+                                                <TextBlock Text="{Binding ToolsStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" CornerRadius="10" Background="{DynamicResource SurfaceAlt}" Padding="12,10">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="small" Content="Zkontrolovat" Command="{Binding CheckAppNowCommand}" IsEnabled="{Binding CanCheckApp}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="Agent Factory" FontWeight="SemiBold" FontSize="12.5" />
+                                                <TextBlock Text="{Binding AppStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Plan limits: wait for a window's reset before a tool runs it dry (LimitsViewModel, Flow/LimitPause.cs). -->
+                        <Border Classes="card" Padding="16" DataContext="{Binding Limits}" x:DataType="vm:LimitsViewModel">
+                            <StackPanel Spacing="12">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" OnContent="Počkat na reset" OffContent="Nečekat" IsChecked="{Binding IsEnabled}" />
+                                    <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentSoft}" Margin="0,0,12,0">
+                                        <ic:SymbolIcon Symbol="Gauge" FontSize="19" Foreground="{DynamicResource AccentEdge}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="Limity předplatných" Classes="subtitle" VerticalAlignment="Center" />
+                                        <ic:SymbolIcon Classes="info" Symbol="Info"
+                                                       ToolTip.Tip="Claude Code a Codex hlásí, kolik z 5hodinového a týdenního okna předplatného je vyčerpáno a kdy se resetuje; Antigravity se továrna ptá příkazem /usage (nejvýš jednou za minutu), zvlášť pro Gemini, Claude a GPT a Gemini 4 Argon, a uzel hlídá skupinu, ze které čerpá jeho model. Když je okno na prahu, uzel nezačne a počká na reset; krok agenta, který už běží, se nepřeruší, proto rezerva. Vypnutím přepínače čekající uzly do minuty pokračují." />
+                                    </StackPanel>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{Binding IsEnabled}">
+                                    <TextBlock Text="Čekat od" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" />
+                                    <NumericUpDown Value="{Binding Threshold}" Minimum="50" Maximum="99" Increment="1" FormatString="0" Width="130" />
+                                    <TextBlock Text="% využití okna" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LimitRow">
+                                            <Border CornerRadius="10" Background="{DynamicResource SurfaceAlt}" Padding="12,8" Margin="0,0,0,6">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Classes="pill warn" IsVisible="{Binding IsOver}" VerticalAlignment="Center">
+                                                        <TextBlock Text="nad prahem, uzly čekají" FontSize="11" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Width="210" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Remote control: the phone watches the run and decides approvals (Core/Remote). -->
+                        <Border Classes="card" Padding="16" DataContext="{Binding Remote}" x:DataType="vm:RemoteViewModel">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                                <StackPanel Spacing="12">
+                                    <DockPanel>
+                                        <ToggleSwitch DockPanel.Dock="Right" OnContent="Zapnuto" OffContent="Vypnuto" IsChecked="{Binding IsEnabled}" />
+                                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentSoft}" Margin="0,0,12,0">
+                                            <ic:SymbolIcon Symbol="Phone" FontSize="19" Foreground="{DynamicResource AccentEdge}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <TextBlock Text="Vzdálené ovládání" Classes="subtitle" VerticalAlignment="Center" />
+                                            <ic:SymbolIcon Classes="info" Symbol="Info"
+                                                           ToolTip.Tip="Z telefonu uvidíš běh (uzly, log, předávky), schválíš nebo vrátíš k opravě a můžeš flow zastavit. Server běží v aplikaci a poslouchá jen na tomto počítači, na adrese Tailscale a (když povolíš) v domácí síti. Každý požadavek nese klíč z QR kódu. Windows se může jednou zeptat na povolení ve firewallu." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12.5" />
+                                    <Border Classes="callout warn" IsVisible="{Binding !HasTailscale}">
+                                        <DockPanel>
+                                            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Shield" FontSize="18" Margin="0,0,10,0" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Top" />
+                                            <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                                                       Text="Tailscale na tomhle počítači není. Doporučená cesta: nainstaluj Tailscale (tailscale.com) na počítač i telefon, přihlas oba stejným účtem a vypni a zapni vzdálené ovládání. Telefon se pak připojí odkudkoli, šifrovaně a bez otevírání portů do internetu." />
+                                        </DockPanel>
+                                    </Border>
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="12">
+                                        <TextBlock Grid.Row="0" Text="Port" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" />
+                                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                            <NumericUpDown Value="{Binding Port}" Minimum="1024" Maximum="65535" Increment="1" FormatString="0" Width="130" />
+                                            <Button Classes="small" Content="Použít" Command="{Binding ApplyPortCommand}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="1" Text="Síť" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" />
+                                        <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding AllowLan}" Content="Povolit i domácí síť (Wi-Fi, bez šifrování)"
+                                                  ToolTip.Tip="Server pak poslouchá i na soukromých adresách počítače (192.168…, 10…). Provoz po Wi-Fi není šifrovaný; kdo je ve stejné síti, může ho číst. Bez klíče ale nic neudělá." />
+                                        <TextBlock Grid.Row="2" Text="Adresy" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" IsVisible="{Binding IsServerRunning}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AddressesText}" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="12"
+                                                             TextWrapping="Wrap" IsVisible="{Binding IsServerRunning}" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="small" Command="{Binding OpenHereCommand}" IsEnabled="{Binding IsServerRunning}"
+                                                ToolTip.Tip="Otevře stránku pro telefon v prohlížeči tohoto počítače">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Open" FontSize="14" /><TextBlock Text="Vyzkoušet na tomto PC" VerticalAlignment="Center" /></StackPanel>
+                                        </Button>
+                                        <Button Classes="small ghost danger" Command="{Binding NewTokenCommand}"
+                                                ToolTip.Tip="Vytvoří nový klíč. Všechny dřív spárované telefony přestanou fungovat a musí naskenovat nový QR kód.">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="KeyReset" FontSize="14" /><TextBlock Text="Odpárovat telefony" VerticalAlignment="Center" /></StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Grid.Column="1" IsVisible="{Binding QrImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Background="White" CornerRadius="12" Padding="8" VerticalAlignment="Top"
+                                        ToolTip.Tip="Naskenuj fotoaparátem telefonu. Odkaz obsahuje klíč: neposílej ho nikomu.">
+                                    <Image Source="{Binding QrImage}" Width="180" Height="180" RenderOptions.BitmapInterpolationMode="None" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Plugins}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PluginViewModel">
+                                    <Border Classes="card" Margin="0,0,14,14" Padding="16">
+                                            <StackPanel Spacing="10">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10" Background="{Binding Badge}" Margin="0,0,12,0">
+                                                        <ic:SymbolIcon Symbol="Bot" FontSize="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="10,-6,0,0" MinWidth="0"
+                                                                  IsChecked="{Binding IsEnabled}" OnContent="" OffContent=""
+                                                                  ToolTip.Tip="Zapnout / vypnout plugin. Vypnutý nástroj továrna nepoužívá, neověřuje ani neaktualizuje; přihlášení zůstává." />
+                                                    <Border DockPanel.Dock="Right" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding IsDisabled}">
+                                                        <TextBlock Text="Vypnuto" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedText}" />
+                                                    </Border>
+                                                    <Border DockPanel.Dock="Right" Classes="pill ok" VerticalAlignment="Top" IsVisible="{Binding IsReady}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Ellipse Width="7" Height="7" Fill="{StaticResource ImagesBrush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="Připojeno" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource ImagesBrush}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border DockPanel.Dock="Right" Classes="pill warn" VerticalAlignment="Top" IsVisible="{Binding NeedsAttention}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Ellipse Width="7" Height="7" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="Nepřipojeno" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border DockPanel.Dock="Right" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding IsChecking}">
+                                                        <TextBlock Text="Ověřuji…" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{Binding Name}" Classes="subtitle" />
+                                                            <Border Classes="pill warn" Padding="7,1" IsVisible="{Binding Experimental}" VerticalAlignment="Center">
+                                                                <TextBlock Text="experimentální" FontSize="10.5" Foreground="{StaticResource WarningBrush}" FontWeight="SemiBold" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Vendor}" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding CapabilityLabels}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="x:String">
+                                                            <Border Classes="chip">
+                                                                <TextBlock Text="{Binding}" FontSize="11.5" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
+                                                <Border CornerRadius="8" Background="{DynamicResource SurfaceAlt}" Padding="10,8">
+                                                    <StackPanel Spacing="4">
+                                                        <DockPanel>
+                                                            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Wallet" FontSize="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}" VerticalAlignment="Top" />
+                                                            <TextBlock Text="{Binding Billing}" TextWrapping="Wrap" FontSize="12" />
+                                                        </DockPanel>
+                                                        <DockPanel>
+                                                            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="PlugConnected" FontSize="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}" VerticalAlignment="Top" />
+                                                            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12"
+                                                                       Classes.ready="{Binding IsReady}" Classes.attention="{Binding NeedsAttention}" />
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding CanAct}" IsVisible="{Binding IsEnabled}">
+                                                    <ItemsControl ItemsSource="{Binding Actions}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" Spacing="8" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:ConnectActionViewModel">
+                                                                <Button Content="{Binding Label}" ToolTip.Tip="{Binding Hint}"
+                                                                        Command="{Binding $parent[ItemsControl].((vm:PluginViewModel)DataContext).RunActionCommand}"
+                                                                        CommandParameter="{Binding}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Button Classes="ghost" Command="{Binding ProbeCommand}" IsEnabled="{Binding !IsChecking}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowSync" FontSize="15" /><TextBlock Text="Ověřit" VerticalAlignment="Center" /></StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+
+                                                <!-- Install / sign-in run inside the app; their output streams here. -->
+                                                <DockPanel IsVisible="{Binding IsActionRunning}">
+                                                    <Button DockPanel.Dock="Right" Content="Zrušit" Command="{Binding CancelActionCommand}" Margin="8,0,0,0" />
+                                                    <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" Width="120" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                    <TextBlock Text="{Binding RunningLabel}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                                </DockPanel>
+                                                <TextBox IsVisible="{Binding HasOutput}" Text="{Binding OutputText, Mode=OneWay}" CaretIndex="{Binding OutputCaret}"
+                                                         IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180"
+                                                         FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="12"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+                                                <DockPanel IsVisible="{Binding IsEnteringSecret}">
+                                                    <Button DockPanel.Dock="Right" Content="Zrušit" Command="{Binding CancelSecretCommand}" Margin="6,0,0,0" />
+                                                    <Button DockPanel.Dock="Right" Classes="accent" Content="Uložit" Command="{Binding SaveSecretCommand}" Margin="6,0,0,0" />
+                                                    <TextBlock DockPanel.Dock="Left" Classes="label mono" Text="{Binding SecretName}" />
+                                                    <TextBox Text="{Binding SecretInput}" PasswordChar="●" />
+                                                </DockPanel>
+                                                <TextBlock Classes="hint" Text="{Binding Message}" Margin="0"
+                                                           IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
+        </Panel>
+    </DockPanel>
+</Window>

@@ -1,0 +1,15 @@
+<Project>
+  <!-- Code analysis for every project (owner, 2026-11-21: "používáš Sonar a best practices?" → "zapni to a oprav nálezy").
+       The .NET analyzers at the recommended level plus SonarAnalyzer.CSharp, which runs the Sonar C# rules in the build
+       without a server (SonarCloud is free only for public repositories). .editorconfig tunes single rules, each with
+       its reason. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <!-- Every finding was fixed or switched off with a reason (.editorconfig); a new one fails the build. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

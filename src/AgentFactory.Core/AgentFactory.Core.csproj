@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentFactory.Core.Tests" />
+  </ItemGroup>
+
+  <!-- Images saved in the format their path names (Images/ImageFormats.cs); the same SkiaSharp Avalonia already ships. -->
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+
+  <!-- Remote control's web server (Kestrel); see Remote/RemoteServer.cs. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="Remote\www\*" LogicalName="AgentFactory.Core.Remote.www.%(Filename)%(Extension)" />
+    <!-- The sound switch of the factory's browser (Browser/BrowserSound.cs). -->
+    <EmbeddedResource Include="Browser\sound\*" LogicalName="AgentFactory.Core.Browser.sound.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

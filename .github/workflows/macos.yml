@@ -1,0 +1,86 @@
+# macOS installers. installer/release.ps1 publishes the Windows MSI as release v<version>; this workflow then builds
+# AgentFactory-<version>-macos-arm64.dmg and -x64.dmg on a Mac runner and attaches them to that release.
+# Run it by hand (Actions -> macOS installer -> Run workflow) to rebuild an existing release. A pull request that
+# touches the macOS build only builds the DMGs and keeps them as workflow artifacts (nothing is attached).
+name: macOS installer
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to (e.g. v0.0.45)
+        required: true
+  pull_request:
+    paths:
+      - installer/macos/**
+      - .github/workflows/macos.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag
+        if: env.TAG != ''
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $TAG" >&2; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.sha }}
+
+      - name: Tag matches the app version
+        if: env.TAG != ''
+        run: |
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/AgentFactory.App/AgentFactory.App.csproj | head -1)"
+          [[ "v$version" == "$TAG" ]] || { echo "tag $TAG does not match version $version" >&2; exit 1; }
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the app bundle and DMG
+        run: |
+          chmod +x installer/macos/build.sh
+          installer/macos/build.sh "${{ matrix.rid }}" "$RUNNER_TEMP/out"
+
+      - name: Smoke test (the app starts and keeps running)
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          mnt="$(mktemp -d)"
+          hdiutil attach "$RUNNER_TEMP"/out/*.dmg -mountpoint "$mnt" -nobrowse -readonly
+          export AGENTFACTORY_DATA_DIR="$RUNNER_TEMP/data"
+          "$mnt/Agent Factory.app/Contents/MacOS/AgentFactory" > "$RUNNER_TEMP/app.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then echo "running after 20 s"; kill "$pid"; else cat "$RUNNER_TEMP/app.log"; exit 1; fi
+          hdiutil detach "$mnt"
+
+      - name: Keep as a workflow artifact
+        if: env.TAG == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.rid }}
+          path: ${{ runner.temp }}/out/*.dmg
+          retention-days: 7
+
+      - name: Attach to the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/out/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
