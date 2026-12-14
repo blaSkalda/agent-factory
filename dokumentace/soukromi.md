@@ -12,7 +12,7 @@ python -I tools/test_privacy.py -v
 
 Instalace stáhne Gitleaks 8.30.1 z oficiálního vydání, ověří SHA‑256 pro operační systém a architekturu a uloží nástroj do společného adresáře Gitu. Pro instalaci bez sítě přidej `--archive CESTA_K_ARCHIVU`. Stejný příkaz zopakuj po změně skeneru, pravidel nebo cesty k Pythonu. Git spouští prověřenou kopii skriptu z adresáře Gitu. Hooky platí pro tento klon i jeho worktrees. Existující cizí hooky ani vlastní `core.hooksPath` instalátor nepřepisuje. V takovém případě použij `setup` a do svého správce hooků zapoj režimy `pre-commit`, `commit-msg` a `pre-push` se stejnými vstupy jako v Gitu.
 
-V [nastavení GitHubu](https://github.com/settings/emails) zapni soukromí e-mailu a blokování pushů prozrazujících adresu. Pro tento klon nastav `git config --local user.email` na vlastní alias GitHubu s doménou `users.noreply.github.com`. Při slučování zachovej dosavadní pravidlo fast-forward a před odesláním zkontroluj cílové větve.
+V [nastavení GitHubu](https://github.com/settings/emails) zapni soukromí e-mailu a blokování pushů prozrazujících adresu. Pro tento klon nastav `git config --local user.email` na vlastní alias GitHubu s doménou `users.noreply.github.com`. Na `master` se dá dostat jen přes pull request (squash nebo rebase) s úspěšnou kontrolou `privacy`; před odesláním zkontroluj cílové větve.
 
 ## Co se kontroluje
 

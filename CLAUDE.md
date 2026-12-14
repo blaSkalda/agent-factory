@@ -930,9 +930,12 @@ publishing. On GitHub (set the same day, verified): the account hides its e-mail
 scanning and Push protection are on; ruleset `master` (default branch only, no bypass) forbids deletion and force
 push and requires the `privacy` check; ruleset `tags` (all tags, no bypass) forbids deleting and moving a tag. GitHub
 cannot check what a *new* tag points at, so a tag from the private history is stopped only by this clone's pre-push
-hook: push tags by commit, never `--tags`. So a direct push of a new commit to master is refused: push a branch, wait
-until `privacy` passes on it (`gh run list --workflow privacy.yml`), then `git merge --ff-only <branch>` and
-`git push origin master` (the same commit, already checked), and delete the branch. **Trap paid for the same day:
+hook: push tags by commit, never `--tags`. **Since the same evening master also requires a pull request** (owner:
+"nastav na tomto repu aby se muselo jít jen přes PR"; 0 approvals, because the owner cannot approve their own PR; only
+squash and rebase merges). A direct push to master is refused, a fast-forward too. So: push a branch, open a PR, wait
+until `privacy` passes, `gh pr merge <n> --squash --delete-branch`, then `git pull`. With the account's e-mail private,
+GitHub writes the noreply address into the merged commit (check `git log -1 --format='%ae %ce'` after the first pull;
+the fast-forward rule above was the answer while the e-mail was still exposed). **Trap paid for the same day:
 other tools (ChatGPT) work in this folder too.** A `git commit -a` swept their unfinished changes into a public
 commit, half of them (the files they called were untracked and stayed behind). Commit by explicit paths and read
 `git status` first.
