@@ -13,6 +13,12 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — master jen přes pull request
+
+- Na pokyn majitele („nastav na tomto repu aby se muselo jít jen přes PR“): ruleset `master` má navíc pravidlo
+  `pull_request` (0 schválení, jen squash a rebase). Přímý push na master i fast-forward jsou odmítnuté. Tento záznam
+  je první změna poslaná přes PR. ✅
+
 ## 2026-12-14 — README podle současného stavu
 
 - Na pokyn majitele („Zkontroluj aktuálnost readme a dej to tam“): README popisovalo stav z listopadu. Doplněno:

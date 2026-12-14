@@ -126,8 +126,8 @@ python -I tools/privacy.py install
 ```
 
 Hooky pak před každým commitem a pushem kontrolují e-maily, klíče, soukromé cesty a historii. Na GitHubu totéž
-dělá workflow `Privacy`, který je na `master` povinný. Změna se proto na `master` dostává takto: větev →
-kontrola `privacy` projde → fast-forward. Nikdy tlačítkem Merge (zapsalo by e-mail účtu do commitu).
+dělá workflow `Privacy`, který je na `master` povinný. Na `master` se dá dostat jen přes pull request:
+větev → PR → kontrola `privacy` projde → squash nebo rebase merge.
 
 ### Instalátor a vydání
 
