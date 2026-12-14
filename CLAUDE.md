@@ -920,8 +920,20 @@ deleted; PR #1 and #2 live there), a new public `blaSkalda/agent-factory` got th
 releases v0.0.45 and v0.0.46 were re-created with the original assets (sha256 checked against the old digests; the
 macOS workflow was disabled for that moment so it would not rebuild them). **Trap: the local tag `v0.0.45` points into
 the private history** (`e485102`, the old repository's tag); push public tags by commit
-(`git push origin <sha>:refs/tags/vX`), never the local tag name. The clone's pre-push privacy hook refused it. On the owner's side: Settings → Emails, "Keep my email addresses private" and "Block command line
-pushes that expose my email".
+(`git push origin <sha>:refs/tags/vX`), never the local tag name. The clone's pre-push privacy hook refused it.
+
+**Privacy checks and how a change reaches master now** (2026-12-14). The owner had ChatGPT build privacy checks
+(`tools/privacy.py` over Gitleaks 8.30.1 with a verified hash, the `Privacy` workflow, `tools/test_privacy.py`; how to
+install them in a clone and what they check: `dokumentace/soukromi.md`). Git hooks in this clone run it before every
+commit and push; `release.ps1` and the macOS workflow check the history, the built app and the notes before
+publishing. On GitHub (set the same day, verified): the account hides its e-mail and blocks pushes exposing it; Secret
+scanning and Push protection are on; ruleset `master` (default branch only, no bypass) forbids deletion and force
+push and requires the `privacy` check. So a direct push of a new commit to master is refused: push a branch, wait
+until `privacy` passes on it (`gh run list --workflow privacy.yml`), then `git merge --ff-only <branch>` and
+`git push origin master` (the same commit, already checked), and delete the branch. **Trap paid for the same day:
+other tools (ChatGPT) work in this folder too.** A `git commit -a` swept their unfinished changes into a public
+commit, half of them (the files they called were untracked and stayed behind). Commit by explicit paths and read
+`git status` first.
 
 ## Security: the two audits of 2026-11-20
 

@@ -13,6 +13,17 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — kontroly soukromí na veřejném repu a nastavení GitHubu
+
+- Kontroly soukromí od ChatGPT (na pokyn majitele) doplněny na veřejný master (`03dbe30`): předchozí commit `2af8d6e`
+  omylem přibalil jejich rozpracované úpravy sledovaných souborů bez nových souborů, takže `release.ps1` a macOS
+  workflow volaly chybějící `tools/privacy.py`. Workflow `Privacy` na GitHubu prošel (207 vstupů, 7 testů OK);
+  `privacy.py all` nad čistým klonem veřejného repa prošel, autoři jen noreply, převytvořit repo potřeba nebylo.
+- Nastavení GitHubu (majitel, cíl pravidla upravil Claude na jeho pokyn „Udělej to ty!“), ověřeno přes API a stránku
+  Emails v Chrome: e-mail skrytý a pushe s ním blokované; Secret scanning a Push protection zapnuté; ruleset
+  `master` jen na výchozí větvi (původně omylem na všech větvích), bez výjimek, zákaz mazání a force push, povinná
+  kontrola `privacy`. Tento záznam je první změna, která šla novou cestou (větev → `privacy` → fast-forward). ✅
+
 ## 2026-12-14 — kontrola veřejného repa, převytvořeno
 
 - Na pokyn majitele („mrkni co jsme udělali a pokud je potřeba převytvoř veřejné repo“). Nález: commit `a18bb68` se

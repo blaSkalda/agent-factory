@@ -79,8 +79,6 @@ nebo se spouští `dotnet run --project src/AgentFactory.App`.
 
 | od | co | proč to na něm stojí |
 |---|---|---|
-| 2026-12-14 | **Po nasazení workflow nastavit povinnou kontrolu `privacy`** | [Postup pro GitHub Actions a nové klony](soukromi.md). Změna pravidel na serveru vyžaduje správce. |
-| 2026-12-14 | **Na GitHubu v Settings → Emails zapnout „Keep my email addresses private“ a „Block command line pushes that expose my email“** | Merge tlačítkem jinak zapíše soukromý e-mail do veřejné historie (stalo se u PR #1, master přepsán) |
 | 2026-11-22 | **Nainstalovat Tailscale** na počítač i telefon a přihlásit oba stejným účtem (tailscale.com), pak v Pluginy → Vzdálené ovládání zapnout a naskenovat QR kód | Účet a instalace jsou majitelovy; bez Tailscale jde vzdálené ovládání jen na tomto PC, nebo v domácí síti po povolení (nešifrovaně). Windows se při prvním naslouchání zeptá na firewall. |
 | 2026-11-20 | **Které instrukční soubory smí uzel továrny vynechat** (Claude Code načte do každého uzlu `~/.claude/CLAUDE.md` 9 KB + `repos/source/CLAUDE.md` 26 KB + CLAUDE.md repozitáře; vynechat jde per session přes `--settings {"claudeMdExcludes":[…]}`, změřeno) | Rodičovský a uživatelský soubor jsou majitelova pravidla pro všechny projekty; jestli je uzly továrny potřebují, rozhoduje on. Úspora ~10k tokenů na uzel Claude. |
 | 2026-11-20 | **`example-game/variants/eras/CLAUDE.md` má 199 KB (~55k tokenů)** a Claude Code ho načte, jakmile uzel čte cokoli pod `variants/eras/` | Jiný repozitář, továrna do něj nesahá. Návrh: sekce „Era N“ přesunout do `src/eras/<era>/CLAUDE.md` (společná část ~46 KB zůstane), uzel pak nese jen svou éru. |
