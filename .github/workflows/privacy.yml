@@ -1,0 +1,47 @@
+name: Privacy
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+  merge_group:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    name: privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check Git history, identities and contents
+        if: github.event.deleted != true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/privacy.py"
+          if [[ -n "$BASE" ]]; then git rev-parse --verify "$BASE^{commit}" >/dev/null; fi
+          # PRs use the base branch policy. The first rollout has no policy on the base yet.
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE:tools/privacy.py" 2>/dev/null; then
+            git show "$BASE:tools/privacy.py" > "$policy"
+          else
+            git show HEAD:tools/privacy.py > "$policy"
+          fi
+          python3 -I "$policy" setup
+          python3 -I "$policy" ci
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 -I "$policy" all
+          fi
+
+      - name: Run isolated regression tests
+        if: github.event.deleted != true
+        run: python3 -I tools/test_privacy.py
