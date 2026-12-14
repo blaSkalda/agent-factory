@@ -830,7 +830,7 @@ Owner, 2026-11-20: the app must update **both** the CLI tools and itself behind 
 
 - **One version source:** `<Version>` in `src/AgentFactory.App/AgentFactory.App.csproj` feeds the exe, the
   window title (`MainWindow.AppVersion`) and the MSI. Bump it there and nowhere else. 0.0.1 to 0.0.3
-  built 2026-11-19, 0.0.4 to 0.0.21 on 2026-11-20, 0.0.22 to 0.0.28 on 2026-11-21, 0.0.29 to 0.0.36 on 2026-11-22, 0.0.37 and 0.0.38 on 2026-11-23, 0.0.39 and 0.0.40 on 2026-11-24, 0.0.41 and 0.0.42 on 2026-11-26, 0.0.43 on 2026-11-29, 0.0.44 and 0.0.45 on 2026-12-10. Installed copies compare it with the newest release tag. The app icon (`Assets/agent-factory-icon.*`, the owner's) is the exe/MSI icon
+  built 2026-11-19, 0.0.4 to 0.0.21 on 2026-11-20, 0.0.22 to 0.0.28 on 2026-11-21, 0.0.29 to 0.0.36 on 2026-11-22, 0.0.37 and 0.0.38 on 2026-11-23, 0.0.39 and 0.0.40 on 2026-11-24, 0.0.41 and 0.0.42 on 2026-11-26, 0.0.43 on 2026-11-29, 0.0.44 and 0.0.45 on 2026-12-10, 0.0.46 on 2026-12-14. Installed copies compare it with the newest release tag. The app icon (`Assets/agent-factory-icon.*`, the owner's) is the exe/MSI icon
   (`ApplicationIcon`) and, as PNG, the header logo; both files must be `AvaloniaResource`.
 - The app is published self-contained, single-file, win-x64 (`AgentFactory.exe`, ~100 MB; the target needs no
   .NET). The MSI is **per-user** (`Scope="perUser"`, no admin prompt) into `%LOCALAPPDATA%\Programs\AgentFactory`

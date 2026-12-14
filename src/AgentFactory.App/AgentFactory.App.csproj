@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\agent-factory-icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- One version for the app, the window title and the MSI (installer/build.ps1 reads it from here). -->
-    <Version>0.0.45</Version>
+    <Version>0.0.46</Version>
     <Product>Agent Factory</Product>
     <AssemblyName>AgentFactory</AssemblyName>
     <RootNamespace>AgentFactory.App</RootNamespace>

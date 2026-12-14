@@ -13,6 +13,11 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — vydání 0.0.46
+
+- Na pokyn majitele („Vydej 0.0.46“): všechny výstupy jdou označit a zkopírovat (PR #2), první vydání z veřejného
+  repozitáře s opraveným `release.ps1` (UTF-8 poznámky). Nepodepsané (`-AllowUnsigned`). Výsledek doplněn po vydání.
+
 ## 2026-12-14 — e-mail majitele v merge commitu, master přepsán
 
 - Při slučování PR #2 se ukázalo, že merge commit PR #1 (sloučený tlačítkem na GitHubu) měl jako autora soukromý e-mail
