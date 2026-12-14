@@ -22,7 +22,8 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
 - Nastavení GitHubu (majitel, cíl pravidla upravil Claude na jeho pokyn „Udělej to ty!“), ověřeno přes API a stránku
   Emails v Chrome: e-mail skrytý a pushe s ním blokované; Secret scanning a Push protection zapnuté; ruleset
   `master` jen na výchozí větvi (původně omylem na všech větvích), bez výjimek, zákaz mazání a force push, povinná
-  kontrola `privacy`. Tento záznam je první změna, která šla novou cestou (větev → `privacy` → fast-forward). ✅
+  kontrola `privacy`. Na pokyn majitele („Udělej to“) přidán ruleset `tags`: existující tag nejde smazat ani přesunout;
+  obsah nového tagu GitHub zkontrolovat neumí, tam chrání jen lokální hook. Tento záznam je první změna, která šla novou cestou (větev → `privacy` → fast-forward). ✅
 
 ## 2026-12-14 — kontrola veřejného repa, převytvořeno
 

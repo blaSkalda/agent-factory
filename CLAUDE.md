@@ -928,7 +928,9 @@ install them in a clone and what they check: `dokumentace/soukromi.md`). Git hoo
 commit and push; `release.ps1` and the macOS workflow check the history, the built app and the notes before
 publishing. On GitHub (set the same day, verified): the account hides its e-mail and blocks pushes exposing it; Secret
 scanning and Push protection are on; ruleset `master` (default branch only, no bypass) forbids deletion and force
-push and requires the `privacy` check. So a direct push of a new commit to master is refused: push a branch, wait
+push and requires the `privacy` check; ruleset `tags` (all tags, no bypass) forbids deleting and moving a tag. GitHub
+cannot check what a *new* tag points at, so a tag from the private history is stopped only by this clone's pre-push
+hook: push tags by commit, never `--tags`. So a direct push of a new commit to master is refused: push a branch, wait
 until `privacy` passes on it (`gh run list --workflow privacy.yml`), then `git merge --ff-only <branch>` and
 `git push origin master` (the same commit, already checked), and delete the branch. **Trap paid for the same day:
 other tools (ChatGPT) work in this folder too.** A `git commit -a` swept their unfinished changes into a public
