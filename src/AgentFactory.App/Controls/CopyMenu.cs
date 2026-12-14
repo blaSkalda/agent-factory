@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.VisualTree;
 
 namespace AgentFactory.App.Controls;
 
@@ -30,12 +31,17 @@ public static class CopyMenu
     {
         var copy = new MenuItem { InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
         var selectAll = new MenuItem { Header = "Vybrat vše", InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
-        var flyout = new MenuFlyout { Items = { copy, selectAll } };
+        // Inside a markdown view a block is one paragraph, so "everything" needs its own item.
+        var copyDocument = new MenuItem { Header = "Kopírovat celý text" };
+        var flyout = new MenuFlyout { Items = { copy, copyDocument, selectAll } };
 
         flyout.Opening += (_, _) =>
         {
             var block = flyout.Target as SelectableTextBlock;
-            copy.Header = string.IsNullOrEmpty(block?.SelectedText) ? "Kopírovat vše" : "Kopírovat výběr";
+            var document = block?.FindAncestorOfType<MarkdownView>();
+            copyDocument.IsVisible = document is not null;
+            var whole = document is not null ? "Kopírovat odstavec" : "Kopírovat vše";
+            copy.Header = string.IsNullOrEmpty(block?.SelectedText) ? whole : "Kopírovat výběr";
             copy.IsEnabled = TextOf(block).Length > 0;
         };
         copy.Click += async (_, _) =>
@@ -43,6 +49,10 @@ public static class CopyMenu
             if (flyout.Target is not SelectableTextBlock block) return;
             var text = string.IsNullOrEmpty(block.SelectedText) ? TextOf(block) : block.SelectedText;
             if (text.Length > 0 && TopLevel.GetTopLevel(block)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
+        };
+        copyDocument.Click += async (_, _) =>
+        {
+            if ((flyout.Target as SelectableTextBlock)?.FindAncestorOfType<MarkdownView>() is { } document) await document.CopyAllAsync();
         };
         selectAll.Click += (_, _) => (flyout.Target as SelectableTextBlock)?.SelectAll();
         return flyout;

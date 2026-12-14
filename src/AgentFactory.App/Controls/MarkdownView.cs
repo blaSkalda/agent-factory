@@ -4,8 +4,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using FluentIcons.Avalonia;
+using FluentIcons.Common;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
@@ -53,6 +57,48 @@ public sealed class MarkdownView : UserControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == MarkdownProperty || change.Property == FontSizeProperty) Render();
+        else if (change.Property == IsPointerOverProperty && _copy is not null) _copy.IsVisible = IsPointerOver;
+    }
+
+    private Button? _copy;
+
+    /// <summary>
+    /// The whole document as text (its markdown source). A selection never spans two paragraphs, because each is its
+    /// own text block, so the view has a copy button (top right, while the pointer is over it) and the right-click
+    /// menu offers "Kopírovat celý text" (owner, 2026-12-14: "tady se nedá kopírovat celý output").
+    /// </summary>
+    public async Task CopyAllAsync()
+    {
+        var text = Markdown;
+        if (string.IsNullOrWhiteSpace(text) || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(text.Trim());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return; // The clipboard is held by another program: nothing copied, the icon does not confirm.
+        }
+        if (_copy?.Content is not SymbolIcon icon) return;
+        icon.Symbol = Symbol.Checkmark;
+        DispatcherTimer.RunOnce(() => icon.Symbol = Symbol.Copy, TimeSpan.FromSeconds(1.5));
+    }
+
+    private Button CopyButton()
+    {
+        var button = new Button
+        {
+            Content = new SymbolIcon { Symbol = Symbol.Copy, FontSize = 14 },
+            Padding = new Thickness(6, 4),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsVisible = IsPointerOver,
+            Focusable = false,
+        };
+        button.Classes.Add("small");
+        ToolTip.SetTip(button, "Kopírovat celý text");
+        button.Click += async (_, _) => await CopyAllAsync();
+        return button;
     }
 
     private void Render()
@@ -61,10 +107,13 @@ public sealed class MarkdownView : UserControl
         if (string.IsNullOrWhiteSpace(text))
         {
             Content = null;
+            _copy = null;
             return;
         }
         var document = Markdig.Markdown.Parse(text, Pipeline);
-        Content = Blocks(document, FontSize, depth: 0);
+        _copy = CopyButton();
+        // A transparent background makes the gaps between paragraphs count as "pointer over" too.
+        Content = new Panel { Background = Brushes.Transparent, Children = { Blocks(document, FontSize, depth: 0), _copy } };
     }
 
     private static StackPanel Blocks(ContainerBlock container, double size, int depth, bool tight = false)

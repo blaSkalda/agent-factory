@@ -13,6 +13,13 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — markdown jde zkopírovat celý
+
+- Majitel na odpovědi porady: „Tady se nedá kopírovat celý output“. Výběr myší končil na hranici odstavce. `MarkdownView`
+  má tlačítko kopírování (vpravo nahoře při najetí myší) a nabídka má „Kopírovat celý text“; platí všude, kde se
+  markdown vykresluje (porada, předávky, upřesněné zadání, odchylka, Diff). Headless: tlačítko se při najetí ukáže,
+  schránka = celý zdroj markdownu, nabídka mimo markdown beze změny. Build bez varování, 394/394 testů. Vydáno v 0.0.47.
+
 ## 2026-12-14 — master jen přes pull request
 
 - Na pokyn majitele („nastav na tomto repu aby se muselo jít jen přes PR“): ruleset `master` má navíc pravidlo

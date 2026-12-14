@@ -715,6 +715,10 @@ Owner: "všechny pluginy by měly umět odhlášení a disable". Two different t
   `TextBlock.hint` misses the derived type, see the trap above); Fluent's own English, copy-only flyout won over a style
   setter for `ContextFlyout`, so the menu is set on `Loaded` in code; a selection is kept by offset, so it is cleared
   when the text changes (a replaced status line showed part of the new text highlighted). Verified headless.
+  **A markdown view copies whole** (owner, the same day, on a consultation answer: "tady se nedá kopírovat celý output"):
+  each paragraph is its own text block, so a drag never spans two. `MarkdownView` shows a copy button in its top right
+  corner while the pointer is over it (the markdown source goes to the clipboard, the icon confirms), and the menu there
+  reads "Kopírovat odstavec" / "Kopírovat celý text". Not done: one selection across paragraphs.
 - **Icons: Fluent UI System Icons through `FluentIcons.Avalonia`** (MIT, 2.1.345, built for Avalonia 12; owner
   2026-11-20), not emoji: emoji render in colour, differently per OS and font, and clash with the Fluent theme.
   XAML uses `<ic:SymbolIcon Symbol="…" />` (`xmlns:ic="using:FluentIcons.Avalonia"`); the custom-drawn graph uses
@@ -829,7 +833,7 @@ Owner, 2026-11-20: the app must update **both** the CLI tools and itself behind 
 
 - **One version source:** `<Version>` in `src/AgentFactory.App/AgentFactory.App.csproj` feeds the exe, the
   window title (`MainWindow.AppVersion`) and the MSI. Bump it there and nowhere else. 0.0.1 to 0.0.3
-  built 2026-11-19, 0.0.4 to 0.0.21 on 2026-11-20, 0.0.22 to 0.0.28 on 2026-11-21, 0.0.29 to 0.0.36 on 2026-11-22, 0.0.37 and 0.0.38 on 2026-11-23, 0.0.39 and 0.0.40 on 2026-11-24, 0.0.41 and 0.0.42 on 2026-11-26, 0.0.43 on 2026-11-29, 0.0.44 and 0.0.45 on 2026-12-10, 0.0.46 on 2026-12-14. Installed copies compare it with the newest release tag. The app icon (`Assets/agent-factory-icon.*`, the owner's) is the exe/MSI icon
+  built 2026-11-19, 0.0.4 to 0.0.21 on 2026-11-20, 0.0.22 to 0.0.28 on 2026-11-21, 0.0.29 to 0.0.36 on 2026-11-22, 0.0.37 and 0.0.38 on 2026-11-23, 0.0.39 and 0.0.40 on 2026-11-24, 0.0.41 and 0.0.42 on 2026-11-26, 0.0.43 on 2026-11-29, 0.0.44 and 0.0.45 on 2026-12-10, 0.0.46 and 0.0.47 on 2026-12-14. Installed copies compare it with the newest release tag. The app icon (`Assets/agent-factory-icon.*`, the owner's) is the exe/MSI icon
   (`ApplicationIcon`) and, as PNG, the header logo; both files must be `AvaloniaResource`.
 - The app is published self-contained, single-file, win-x64 (`AgentFactory.exe`, ~100 MB; the target needs no
   .NET). The MSI is **per-user** (`Scope="perUser"`, no admin prompt) into `%LOCALAPPDATA%\Programs\AgentFactory`
