@@ -13,6 +13,14 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — e-mail majitele v merge commitu, master přepsán
+
+- Při slučování PR #2 se ukázalo, že merge commit PR #1 (sloučený tlačítkem na GitHubu) měl jako autora soukromý e-mail
+  majitele, na veřejném masteru. `gh pr merge --author-email` s noreply adresou GitHub odmítl, PR #2 proto šel
+  fast-forwardem. Na pokyn majitele („Ano, přepiš master“) master přepsán bez toho merge commitu (stejné soubory,
+  force push); od teď se ve veřejném repu slučuje jen fast-forwardem (CLAUDE.md → „Public repository“). Staré SHA může
+  na GitHubu zůstat dohledatelné, dokud ho nesmaže podpora; nastavení soukromí e-mailu je na majiteli. ✅
+
 ## 2026-12-14 — všechny výstupy jdou kopírovat
 
 - Na pokyn majitele („potrebujeme aby se vsechny vystupy daly kopirovat“): 50 výstupních textů v hlavním okně

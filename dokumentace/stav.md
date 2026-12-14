@@ -79,6 +79,7 @@ nebo se spouští `dotnet run --project src/AgentFactory.App`.
 
 | od | co | proč to na něm stojí |
 |---|---|---|
+| 2026-12-14 | **Na GitHubu v Settings → Emails zapnout „Keep my email addresses private“ a „Block command line pushes that expose my email“** | Merge tlačítkem jinak zapíše soukromý e-mail do veřejné historie (stalo se u PR #1, master přepsán) |
 | 2026-12-10 | **Zapnout ve veřejném repozitáři Secret scanning a Push protection** (Settings → Advanced Security) | Bezpečnostní nastavení repozitáře mění majitel; hlídá, aby do veřejného repa neodešel klíč |
 | 2026-11-22 | **Nainstalovat Tailscale** na počítač i telefon a přihlásit oba stejným účtem (tailscale.com), pak v Pluginy → Vzdálené ovládání zapnout a naskenovat QR kód | Účet a instalace jsou majitelovy; bez Tailscale jde vzdálené ovládání jen na tomto PC, nebo v domácí síti po povolení (nešifrovaně). Windows se při prvním naslouchání zeptá na firewall. |
 | 2026-11-20 | **Které instrukční soubory smí uzel továrny vynechat** (Claude Code načte do každého uzlu `~/.claude/CLAUDE.md` 9 KB + `repos/source/CLAUDE.md` 26 KB + CLAUDE.md repozitáře; vynechat jde per session přes `--settings {"claudeMdExcludes":[…]}`, změřeno) | Rodičovský a uživatelský soubor jsou majitelova pravidla pro všechny projekty; jestli je uzly továrny potřebují, rozhoduje on. Úspora ~10k tokenů na uzel Claude. |

@@ -907,6 +907,15 @@ is now the private `blaSkalda/agent-factory-private` with its full history, PRs 
 `security-reports/` or `agy-code-review.md`**, and remember that everything pushed here, PR texts and Actions logs
 included, is public.
 
+**Merge PRs here by fast-forward, never with GitHub's merge button** (trap paid for 2026-12-14): the button writes the
+account's primary e-mail as the author of the merge commit (PR #1's merge put the owner's address on the public master),
+and `gh pr merge --author-email` with the noreply address is refused ("Invalid email address"). So: rebase the branch on
+`origin/master`, then `git merge --ff-only <branch>` and `git push origin master`; GitHub marks the PR merged by itself.
+Before any push, `git log --format='%ae %ce' origin/master..` must show only the noreply address. Master was rewritten
+the same day to drop that merge commit (force push, with the owner's yes); the old SHA may stay reachable on GitHub until
+its support purges it. On the owner's side: Settings → Emails, "Keep my email addresses private" and "Block command line
+pushes that expose my email".
+
 ## Security: the two audits of 2026-11-20
 
 The owner ran a security check through the factory itself (audits by Claude and Gemini in `security-reports/`,
