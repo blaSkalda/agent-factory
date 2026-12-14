@@ -16,7 +16,10 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
 ## 2026-12-14 — vydání 0.0.46
 
 - Na pokyn majitele („Vydej 0.0.46“): všechny výstupy jdou označit a zkopírovat (PR #2), první vydání z veřejného
-  repozitáře s opraveným `release.ps1` (UTF-8 poznámky). Nepodepsané (`-AllowUnsigned`). Výsledek doplněn po vydání.
+  repozitáře s opraveným `release.ps1`: poznámky k vydání tentokrát s čistou češtinou, oprava tím ověřená naostro.
+  Nepodepsané (`-AllowUnsigned`). sha256 MSI (`40d4f177…`) shodné s digestem na GitHubu. Workflow `macOS installer`
+  doběhl za 6,5 min (arm64 hned, x64 čekal na runner ~3 min); přiloženy `-macos-arm64.dmg` (68 MB) a `-macos-x64.dmg`
+  (70 MB). ✅
 
 ## 2026-12-14 — e-mail majitele v merge commitu, master přepsán
 
