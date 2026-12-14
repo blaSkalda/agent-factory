@@ -14,9 +14,9 @@ public class GrokTests
         Assert.Equal(["auto", "edits-only", "bypassPermissions"], GrokCodeAgent.Modes);
         var auto = GrokCodeAgent.BuildArguments(new CodeAgentRequest("C:\\r", "p", null, null, null));
         Assert.Equal(["--permission-mode", "auto"], auto);
-        var edits = GrokCodeAgent.BuildArguments(new CodeAgentRequest("C:\\r", "p", "01a20762-f33f-7de0-afdb-63ee1c065644", "grok-4.7", "edits-only"));
+        var edits = GrokCodeAgent.BuildArguments(new CodeAgentRequest("C:\\r", "p", "00000000-0000-4000-8000-000000000001", "grok-4.7", "edits-only"));
         Assert.Equal(["--permission-mode", "dontAsk", "--allow", "Write", "--allow", "Edit", "--allow", "SearchReplace",
-            "--model", "grok-4.7", "--resume", "01a20762-f33f-7de0-afdb-63ee1c065644"], edits);
+            "--model", "grok-4.7", "--resume", "00000000-0000-4000-8000-000000000001"], edits);
         Assert.True(GrokCodeAgent.IsApprovalFree(null));
         Assert.True(GrokCodeAgent.IsApprovalFree("auto"));
         Assert.False(GrokCodeAgent.IsApprovalFree("edits-only"));
@@ -39,17 +39,17 @@ public class GrokTests
     [Fact]
     public void Its_stream_reads_like_claude_codes()
     {
-        // Lines as grok 1.0.92 printed them (shortened).
+        // Grok 1.0.92 format with synthetic session ids, timing, token counts and cost.
         var init = Assert.IsType<ClaudeInit>(Assert.Single(ClaudeStreamParser.ParseLine(
-            """{"type":"system","subtype":"init","session_id":"01a2075f-e37e-7f01-9822-2594f14e89ef","apiKeySource":"oauth","model":"grok-4.7","permissionMode":"acceptEdits"}""")));
-        Assert.Equal("01a2075f-e37e-7f01-9822-2594f14e89ef", init.SessionId);
+            """{"type":"system","subtype":"init","session_id":"00000000-0000-4000-8000-000000000002","apiKeySource":"oauth","model":"grok-4.7","permissionMode":"acceptEdits"}""")));
+        Assert.Equal("00000000-0000-4000-8000-000000000002", init.SessionId);
         var result = Assert.IsType<ClaudeResult>(Assert.Single(ClaudeStreamParser.ParseLine(
-            """{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":5623,"num_turns":1,"stop_reason":"cancelled","total_cost_usd":0.041516,"usage":{"input_tokens":19739,"output_tokens":201,"cache_read_input_tokens":1664,"cache_creation_input_tokens":0},"session_id":"01a2075f-e37e-7f01-9822-2594f14e89ef","structured_output":{"done":false}}""")));
+            """{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":5000,"num_turns":1,"stop_reason":"cancelled","total_cost_usd":0.012345,"usage":{"input_tokens":1000,"output_tokens":200,"cache_read_input_tokens":500,"cache_creation_input_tokens":0},"session_id":"00000000-0000-4000-8000-000000000002","structured_output":{"done":false}}""")));
         Assert.True(result.IsError);
         Assert.Equal("error_during_execution", result.Subtype);
-        Assert.Equal(0.041516m, result.CostUsd);
+        Assert.Equal(0.012345m, result.CostUsd);
         Assert.Equal("""{"done":false}""", result.StructuredOutput);
-        Assert.Equal(19739 + 201 + 1664, result.Usage!.Total);
+        Assert.Equal(1000 + 200 + 500, result.Usage!.Total);
     }
 
     [Fact]
@@ -78,12 +78,12 @@ public class GrokTests
     [Fact]
     public void A_grok_session_opens_and_is_found_by_its_id()
     {
-        Assert.Equal(["--model", "grok-4.7", "--resume", "01a20762-f33f-7de0-afdb-63ee1c065644"],
-            InteractiveSessions.GrokArguments("01a20762-f33f-7de0-afdb-63ee1c065644", "grok-4.7"));
+        Assert.Equal(["--model", "grok-4.7", "--resume", "00000000-0000-4000-8000-000000000001"],
+            InteractiveSessions.GrokArguments("00000000-0000-4000-8000-000000000001", "grok-4.7"));
         using var home = new TempDir();
         var folder = Directory.CreateDirectory(Path.Combine(home.Path, ".grok", "sessions", "C--repo")).FullName;
-        File.WriteAllText(Path.Combine(folder, "01a20762-f33f-7de0-afdb-63ee1c065644.jsonl"), "{}");
-        var info = ToolSessions.Locate(ToolSessions.Grok, "01a20762-f33f-7de0-afdb-63ee1c065644", home.Path);
+        File.WriteAllText(Path.Combine(folder, "00000000-0000-4000-8000-000000000001.jsonl"), "{}");
+        var info = ToolSessions.Locate(ToolSessions.Grok, "00000000-0000-4000-8000-000000000001", home.Path);
         Assert.Single(info.Paths);
     }
 }

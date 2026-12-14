@@ -5,6 +5,22 @@
 
 # dotenv files
 .env
+.env.*
+!.env.example
+
+# Local assistant state, exports and credentials
+.agent-factory/
+.claude/
+.codex/
+.aws/
+.ssh/
+*.pem
+*.key
+*.p12
+*.jsonl
+*.sqlite*
+*.db
+__pycache__/
 
 # User-specific files
 *.rsuser

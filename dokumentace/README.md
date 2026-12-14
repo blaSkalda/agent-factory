@@ -1,7 +1,7 @@
 # dokumentace/ — registr projektu agent-factory
 
 Soubory pro Claude a pro majitele. Založeno 19. 11. 2026 podle vzoru
-`prague-zoo/dokumentace/` (rozsahem jako minimální `bubududu-app/dokumentace/`). Platí
+dokumentace z jiných projektů. Platí
 pravidlo „Každý projekt po pushi musí updatovat dokumentaci“: registr se mění ve stejné
 změně jako věc, kterou popisuje.
 
@@ -9,6 +9,7 @@ změně jako věc, kterou popisuje.
 
 | soubor | obsah |
 |---|---|
+| [soukromi.md](soukromi.md) | instalace Git hooků, povinná kontrola v CI a kontrola balíčků před vydáním |
 | [stav.md](stav.md) | aktuální stav: co funguje, co visí na majiteli, otevřené technické položky |
 | [rozhodnuti.md](rozhodnuti.md) | registr rozhodnutí s datem a důvodem — přijatá, **odmítnutá i odložená**; jedna řádka a odkaz do `CLAUDE.md` |
 | [reporty.md](reporty.md) | recenze, audity a měření s verdiktem po bodech |

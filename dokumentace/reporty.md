@@ -13,6 +13,16 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — kontrola veřejného repa, převytvořeno
+
+- Na pokyn majitele („mrkni co jsme udělali a pokud je potřeba převytvoř veřejné repo“). Nález: commit `a18bb68` se
+  soukromým e-mailem byl i po přepsání masteru dosažitelný přes `refs/pull/2/head` (jeho rodič), a ty GitHub nemaže.
+  Strom ani ostatní commity e-mail neobsahovaly; seznam událostí repa e-mail neukazoval. Postup: zálohována aktiva obou
+  vydání (6 souborů, sha256 shodné s digesty), staré repo → soukromé `agent-factory-public-old`, nové veřejné
+  `agent-factory` s masterem `d9472e6` a tagy na `62bc0bd` / `4a2b779`, vydání v0.0.45 a v0.0.46 znovu s původními
+  soubory a poznámkami. Ověřeno: `a18bb68` v novém repu neexistuje (422), všechny commity jen noreply, MSI se stahuje
+  (200), staré repo zvenku 404. Ztraceno ve veřejném: PR #1 a #2 (jsou ve starém soukromém) a nastavení repa. ✅
+
 ## 2026-12-14 — vydání 0.0.46
 
 - Na pokyn majitele („Vydej 0.0.46“): všechny výstupy jdou označit a zkopírovat (PR #2), první vydání z veřejného
@@ -295,7 +305,7 @@ majitele. Duplicity (fence, `IsSafeId`, extrakce JSON): extrakce JSON sjednocena
 ## 2026-11-20 (večer) — vydání 0.0.19
 
 - Na pokyn majitele („Ano, vydej 0.0.19“): pokračování přeskočí schválený uzel schválení a běh bez práce nepřebije
-  nabídku padlého (PR #25). Příčina: běh nad `bubududu-game` z 18:06 (s0 brána s odpověďmi, s5 hotovo, s1 limit Claude)
+  nabídku padlého (PR #25). Příčina: běh nad `example-game` z 18:06 (s0 brána s odpověďmi, s5 hotovo, s1 limit Claude)
   nešel navázat; zamítnutá brána v 21:06 pak nabídku skryla. Nepodepsané (`-AllowUnsigned`). Testy 263/263; headless
   nad kopií dat: „Moderni Era“ nabídne 18:06, přeskočí s0 a s5. sha256 přílohy (`bb8b42e1…`) shodné s lokálním MSI.
   Naostro nespuštěno. ✅
@@ -310,7 +320,7 @@ majitele. Duplicity (fence, `IsSafeId`, extrakce JSON): extrakce JSON sjednocena
 ## 2026-11-20 (večer) — vydání 0.0.17
 
 - Na pokyn majitele („ano vydej opravu“): poznámka z panelu schválení jde do předávky i při „Schválit“ (PR #21).
-  Nalezeno na ostrém běhu nad `bubududu-game` (17:43): brána „Odpovědi majitele na šest otázek“ předala jen
+  Nalezeno na ostrém běhu nad `example-game` (17:43): brána „Odpovědi majitele na šest otázek“ předala jen
   „schváleno“, Codex (s5) proto skončil bez zadání obrázků a Claude (s1) stavěl podle doporučené podoby.
   Nepodepsané (`-AllowUnsigned`). Testy 261/261; sha256 přílohy na GitHubu (`ba6face9…`) shodné s lokálním MSI.
   Panel v aplikaci nevykreslen, naostro neověřeno. ✅
@@ -330,18 +340,18 @@ majitele. Duplicity (fence, `IsSafeId`, extrakce JSON): extrakce JSON sjednocena
 
 ## 2026-11-20 (odpoledne) — kolik stojí cold start uzlu (běh 20261120-143850, „Era 20. stoleti“)
 
-- **Měřeno na logu a `context/` běhu** (7 analýz nad `bubududu-game`): s7 (Fable) dostal šest výňatků po 8000 znacích
+- **Měřeno na logu a `context/` běhu** (7 analýz nad `example-game`): s7 (Fable) dostal šest výňatků po 8000 znacích
   (zadání 53 147 znaků) a pak přečetl všech šest předávek celé (128 901) i `flow.md` (15 235); s4–s6 totéž s s1–s3
   (zadání ~27 000 + čtení ~75 000). Výňatek se tak platil dvakrát. ✅ opraveno v 0.0.15.
 - **Po změně (harness nad stejným kontextem):** s7 41 257 znaků (s4 a s6 celé, čtyři karty), s4–s6 ~8 400, s1–s3
   o ~1 200 víc (graf flow a pravidlo čtení v zadání, aby nemusely číst `flow.md`). Celkem zadání 144 458 → 80 473.
   Čtení zbylých čtyř reportů v s7 (~100 000) zůstává, plán s7 je hodnotit všech šest.
 - **Instrukční soubory, sonda „vypiš instrukční soubory v kontextu“ bez nástrojů:** Claude Code 2.1.329 v
-  `bubududu-game` načte uživatelský, rodičovský i projektový CLAUDE.md, `CLAUDE.local.md` a `MEMORY.md` (~70 KB);
+  `example-game` načte uživatelský, rodičovský i projektový CLAUDE.md, `CLAUDE.local.md` a `MEMORY.md` (~70 KB);
   `--setting-sources project` nic z toho neubere, `--settings {"claudeMdExcludes":[…]}` ano, `autoMemoryEnabled:false`
   ubere `MEMORY.md`, `--bare` vypíná OAuth. agy 1.5.13 načte `AGENTS.md` + `GEMINI.md`, Codex 0.171.0 jen `AGENTS.md`
   (scratch repozitář se značkami v každém souboru). Rozhodnutí o vynechání je na majiteli (`stav.md`).
-- **`variants/eras/CLAUDE.md` v bubududu-game: 199 KB**, z toho ~46 KB společné a 19–36 KB na každou éru. Návrh
+- **`variants/eras/CLAUDE.md` v example-game: 199 KB**, z toho ~46 KB společné a 19–36 KB na každou éru. Návrh
   rozdělit do `src/eras/<era>/CLAUDE.md` předán majiteli; továrna jiné repozitáře nemění.
 
 ## 2026-11-20 (odpoledne) — vydání 0.0.14
@@ -745,5 +755,5 @@ Co se ten den změřilo:
   napodruhé na nepřihlášeném CLI (`loggedIn: false`), což je na majiteli. ⚠️
 - **Review přes `agy` a obrázky:** naostro neověřeno, chybí instalace a klíče. ⚠️
 
-Převzato ze vzoru: čtyři soubory a pravidla z `bubududu-app/dokumentace/`. Vynecháno:
+Převzato ze vzoru: čtyři soubory a pravidla z `example-app/dokumentace/`. Vynecháno:
 generovaný changelog (projekt neshipuje přes PR) a připomínka v `ship.mjs` (žádný není).

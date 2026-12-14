@@ -10,10 +10,20 @@
 #
 # Saved as UTF-8 with a BOM on purpose: Windows PowerShell 5.1 reads a script without one in the ANSI code page, which
 # garbled the Czech default notes below.
-param([string]$Notes = "", [switch]$AllowUnsigned)
+param([string]$Notes = "", [switch]$AllowUnsigned, [string]$Python = "python")
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $repo = 'blaSkalda/agent-factory'
+function Test-ReleasePrivacy([string]$Mode, [string]$Target) {
+    Push-Location -LiteralPath $root
+    try {
+        $arguments = @('-I', (Join-Path $root 'tools/privacy.py'), $Mode)
+        if ($Target) { $arguments += $Target }
+        & $Python @arguments
+        if ($LASTEXITCODE -ne 0) { throw "Release privacy check failed ($Mode)." }
+    }
+    finally { Pop-Location }
+}
 $appProject = Join-Path $root 'src/AgentFactory.App/AgentFactory.App.csproj'
 $version = ([xml](Get-Content $appProject)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw "No <Version> in $appProject" }
@@ -33,14 +43,17 @@ if ($viewOutput -notmatch 'release not found') { throw "gh release view failed (
 # (agy code review L-18). Untracked files (local reports) do not go into the build and are ignored.
 $dirty = git -C $root status --porcelain --untracked-files=no
 if ($dirty) { throw "Uncommitted changes in tracked files; commit and merge them before releasing:`n$dirty" }
-git -C $root fetch --quiet origin
+git -C $root fetch --quiet --no-tags origin
+if ($LASTEXITCODE -ne 0) { throw "Cannot verify origin/master." }
 $head = (git -C $root rev-parse HEAD).Trim()
 $remote = (git -C $root rev-parse origin/master).Trim()
 if ($head -ne $remote) { throw "HEAD ($head) is not origin/master ($remote); release from the merged default branch." }
+Test-ReleasePrivacy 'check'
 
 & (Join-Path $PSScriptRoot 'build.ps1')
 if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed" }
 $msi = Join-Path $root "artifacts/AgentFactory-$version.msi"
+Test-ReleasePrivacy 'package' (Join-Path $root 'artifacts/publish/AgentFactory.exe')
 $signature = (Get-AuthenticodeSignature $msi).Status
 if ($signature -eq 'NotSigned') {
     # Installed copies install releases silently; an unsigned one goes out only on purpose (audit GEM-03).
@@ -59,7 +72,8 @@ Write-Host "Publishing $tag ..." -ForegroundColor Cyan
 $notesFile = Join-Path ([IO.Path]::GetTempPath()) "agent-factory-notes-$([guid]::NewGuid().ToString('N')).md"
 [IO.File]::WriteAllText($notesFile, $Notes, (New-Object System.Text.UTF8Encoding($false)))
 try {
-    gh release create $tag $msi --repo $repo --title "Agent Factory $version" --notes-file $notesFile
+    Test-ReleasePrivacy 'notes' $notesFile
+    gh release create $tag $msi --repo $repo --target $head --title "Agent Factory $version" --notes-file $notesFile
     if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
 }
 finally { Remove-Item -LiteralPath $notesFile -ErrorAction SilentlyContinue }

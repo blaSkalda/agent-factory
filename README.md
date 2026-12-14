@@ -1,5 +1,7 @@
 # Agent Factory
 
+Před prvním commitem v novém klonu [nainstaluj kontroly soukromí](dokumentace/soukromi.md).
+
 Desktopová „továrna na agenty“. Zadáš úkol a repozitář a vybereš **výchozí nástroj** (třeba Claude Code
 s Opus 5.5). Ten úkol rozdělí na **plány a sestaví z nich graf**: každému uzlu přidělí nástroj a model
 podle toho, co umí, určí, co poběží souběžně, a kam dát review nebo **tvoje schválení**. Na uzel

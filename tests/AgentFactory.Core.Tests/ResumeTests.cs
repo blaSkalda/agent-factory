@@ -106,7 +106,7 @@ public class ResumeTests
     [Fact]
     public void An_approved_gate_at_the_start_is_skipped_with_its_answers_and_the_work_after_it_continues()
     {
-        // The bubududu-game run of 18:06: s0 collected the owner's answers, s5 finished, s1 hit the usage limit.
+        // The example-game run of 18:06: s0 collected the owner's answers, s5 finished, s1 hit the usage limit.
         var plan = new FlowPlan("", [
             new FlowStep { Id = "s0", Kind = StepKind.Approval, Title = "Odpovědi majitele" },
             new FlowStep { Id = "s1", Kind = StepKind.Implement, PluginId = "claude", Title = "Engine", DependsOn = ["s0"] },

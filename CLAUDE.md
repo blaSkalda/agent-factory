@@ -3,7 +3,7 @@
 Desktop orchestrator ("agent factory"): the user's **default tool** (say Claude Code with Opus 5.5)
 splits a task into a **graph of plans**, gives each node the tool and model that fit it, marks what can
 run at the same time and where the user wants to stop and approve; the user inspects and edits the graph,
-then the factory executes it. The owner pays for Claude Max, Google AI Pro and ChatGPT Go; everything is
+then the factory executes it. The application is
 built to run on subscriptions (CLI sign-in), not on pay-as-you-go APIs, wherever that is possible.
 
 ## Documentation that must stay current: `dokumentace/`
@@ -126,7 +126,7 @@ usage test failed one run in ~10).
      approval panel shows the handoffs of the nodes it waits for, so the user decides on the reports. What the user
      writes in the panel goes into the node's handoff on **approve too** (as "Poznámka uživatele ke schválení"), so a
      gate can collect answers for the nodes after it (0.0.17). Until then "Schválit" dropped the text: a flow whose first
-     node asked the owner six questions handed on a bare "schváleno" (bubududu-game, 2026-11-20). Parallel approval nodes are asked one after another (one shared gate
+     node asked the owner six questions handed on a bare "schváleno" (example-game, 2026-11-20). Parallel approval nodes are asked one after another (one shared gate
      on screen; the second used to replace the first, which then waited forever).
    - *Porada s modely* (`Flow/Consultation.cs`, `App/ViewModels/MainViewModel.Consult.cs`; owner, 2026-11-22: "možnost
      probrat se všemi modely současný problém před schválením"). While an approval or a review waits, the panel under
@@ -208,7 +208,7 @@ warm". `Flow/FlowContext.cs` is the whole contract:
 ### Token budget of a cold start (0.0.15)
 
 Owner, 2026-11-20: runs burn a lot of tokens; do nodes read the whole project at cold start? Measured on run
-`20261120-143850-738e47` (7 analysis nodes over `bubududu-game`, harness over the run's own `context/`):
+`20261120-143850-738e47` (7 analysis nodes over `example-game`, harness over the run's own `context/`):
 
 - **Handoffs were paid twice.** Every ancestor's handoff was cut to 8000 characters in the prompt, the prompt said
   "read the full file when a section is cut", and every agent did: s7 got six excerpts (prompt 53,147 characters) and
@@ -226,7 +226,7 @@ Owner, 2026-11-20: runs burn a lot of tokens; do nodes read the whole project at
 - **Analysis reports are kept short on purpose** (prompt: as short as completeness allows, `##` headings, no
   restating), because the next node gets a report whole only while it is under `FullLimit`.
 - **Instruction files the CLIs load by themselves, measured 2026-11-20** (probe: "list the instruction files in
-  your context", no tools): Claude Code 2.1.329 in `bubududu-game` loads `~/.claude/CLAUDE.md` (9.4 KB), the parent
+  your context", no tools): Claude Code 2.1.329 in `example-game` loads `~/.claude/CLAUDE.md` (9.4 KB), the parent
   `repos/source/CLAUDE.md` (26 KB), the repo's `CLAUDE.md` (35 KB), `CLAUDE.local.md` and the project's auto-memory
   `MEMORY.md`, about 20k tokens before the prompt (a fresh scratch repository outside the trusted folders got only the user file).
   `--setting-sources project` (or `project,local`) **does not** drop any CLAUDE.md (it only decides `CLAUDE.local.md`);
@@ -235,7 +235,7 @@ Owner, 2026-11-20: runs burn a lot of tokens; do nodes read the whole project at
   `GEMINI.md` at the repo root, not `CLAUDE.md`; Codex 0.171.0 loads `AGENTS.md` only. So in a CLAUDE.md-only repo,
   agy and Codex nodes see no project conventions unless their plan points them at it (the planner prompt says so).
   Not used yet: which instruction files a factory node may skip is the owner's call (`dokumentace/stav.md`).
-- **The one big file is in the owner's other repository**: `bubududu-game/variants/eras/CLAUDE.md` is 199 KB
+- **The one big file is in the owner's other repository**: `example-game/variants/eras/CLAUDE.md` is 199 KB
   (≈55k tokens; about 46 KB shared, then 19–36 KB per era), which Claude Code loads as soon as a node reads a file
   under `variants/eras/`. Not touched from here; suggested to the owner: move each "Era N" section into
   `src/eras/<era>/CLAUDE.md`, so a node working on one era loads the shared part and that era only.
@@ -265,7 +265,7 @@ Owner, 2026-11-20: "agent factory by měl umět session management" and, asked w
   starting that way. An approval is skipped only when its saved handoff's last round says `**schváleno**`
   (`FlowContext.WasApproved`; the record alone does not tell approve from decline), and its handoff, with the user's
   note, is written back. Until 0.0.19 every approval was asked again, so a flow that starts with a gate collecting the
-  owner's answers could not be continued at all: nothing after the gate counted as skippable (bubududu-game run of
+  owner's answers could not be continued at all: nothing after the gate counted as skippable (example-game run of
   18:06, 2026-11-20). An analysis also
   needs its saved handoff. The skipped nodes' handoffs are written back from the run record, the diff keeps the first
   run's baseline, fixes from a rerun review go warm into the skipped implementer's recorded session, and an implementer
@@ -311,7 +311,7 @@ Owner, 2026-11-20: "agent factory by měl umět session management" and, asked w
   `scratch/` only: the rest of that folder is the browser's Chrome profile, 746 icons). Only implement nodes record a
   session id, so an image a Codex review drew itself is not found. A click opens the image in the OS viewer.
   **An images node's images are announced one by one and kept in the run record** (owner, 2026-11-21: "Pořád nevidím
-  obrázky"; a Codex images node saved five drafts into `Antigravity/era7_graphics_drafts/` of bubududu-game and the
+  obrázky"; a Codex images node saved five drafts into `Antigravity/era7_graphics_drafts/` of example-game and the
   tab stayed empty). That repository ignores `Antigravity/**/*.png`, so the images were in no diff, and an images
   node's results reached the app only in `RunResult` at the very end, without a node. Now `TryGenerateAsync` stamps
   `StepId`, `FlowRunOptions.ImageGenerated` fires the moment each image is saved (Obrázky and the node's session show it
@@ -468,8 +468,7 @@ flow from the phone is a later step). `Core/Remote/`:
   (100.64.0.0/10; WireGuard-encrypted end to end, nothing opened to the internet) and, only with "Povolit i domácí síť",
   the private LAN addresses (plain HTTP on the Wi-Fi, the UI says so). Never 0.0.0.0. Plain http on purpose: a
   certificate for a 100.x address cannot be had, and Tailscale already encrypts. Windows asks once to allow the app in
-  the firewall when it first listens on a non-loopback address. **Tailscale was not installed on the owner's PC on
-  2026-11-22**: installing it and signing in on the PC and the phone is the owner's step.
+  the firewall when it first listens on a non-loopback address. Install Tailscale on both devices and sign in before use.
 - **Auth: a 256-bit token, bearer header on every `/api` call**, compared in constant time; 20 failures a minute from
   one address → 429. The token reaches the phone in the QR code's URL **fragment** (`#t=…`, never sent to a server), the
   page moves it to `localStorage` and drops it from the address bar. It is stored with DPAPI (`SecretStore`,
@@ -852,7 +851,7 @@ Owner, 2026-11-20: the app must update **both** the CLI tools and itself behind 
   USA and Canada (EU organisations yes, EU individuals no; Microsoft docs, checked 2026-11-20). An individual
   in Czechia needs a classic code signing certificate, e.g. Certum Standard Code Signing (cloud, passport
   verification); Certum's open-source variant needs a public repository.
-- **Trap paid for: the owner's antivirus, Bitdefender, quarantined the installed exe (2026-11-20).** (First
+- **Trap paid for: Bitdefender quarantined the installed exe (2026-11-20).** (First
   recorded here as Microsoft Defender; the "Feature: Antivirus / Infected item detected" notices are
   Bitdefender's, corrected the same day.) 0.0.4 and 0.0.5 were unsigned single-file exes containing
   `irm … | iex`, `-ExecutionPolicy Bypass`, `-WindowStyle Hidden` and `-EncodedCommand`, and they download and
@@ -905,15 +904,23 @@ is now the private `blaSkalda/agent-factory-private` with its full history, PRs 
 (set as `user.email` in this clone). Open and accepted findings live in the local, git-ignored `security-reports/`
 (`otevrene-nalezy.md`); the documentation keeps only the fixed ones and a pointer. **Never commit anything from
 `security-reports/` or `agy-code-review.md`**, and remember that everything pushed here, PR texts and Actions logs
-included, is public.
+included, is public. Install the local privacy hooks in every clone and after changes to the checker
+(`python -I tools/privacy.py install`, see [local and CI checks](dokumentace/soukromi.md)). Never push all
+local tags or branches from a clone that also holds private history.
 
 **Merge PRs here by fast-forward, never with GitHub's merge button** (trap paid for 2026-12-14): the button writes the
 account's primary e-mail as the author of the merge commit (PR #1's merge put the owner's address on the public master),
 and `gh pr merge --author-email` with the noreply address is refused ("Invalid email address"). So: rebase the branch on
 `origin/master`, then `git merge --ff-only <branch>` and `git push origin master`; GitHub marks the PR merged by itself.
-Before any push, `git log --format='%ae %ce' origin/master..` must show only the noreply address. Master was rewritten
-the same day to drop that merge commit (force push, with the owner's yes); the old SHA may stay reachable on GitHub until
-its support purges it. On the owner's side: Settings → Emails, "Keep my email addresses private" and "Block command line
+Before any push, `git log --format='%ae %ce' origin/master..` must show only the noreply address. Rewriting master
+(done first, force push) was not enough: `refs/pull/2/head` pointed at a commit whose parent was that merge, and GitHub
+never deletes `refs/pull/*`. So the same day, with the owner's "pokud je potřeba převytvoř veřejné repo", the public
+repository was **re-created**: the old one renamed to `blaSkalda/agent-factory-public-old` and made private (nothing
+deleted; PR #1 and #2 live there), a new public `blaSkalda/agent-factory` got the same clean master and tags, and
+releases v0.0.45 and v0.0.46 were re-created with the original assets (sha256 checked against the old digests; the
+macOS workflow was disabled for that moment so it would not rebuild them). **Trap: the local tag `v0.0.45` points into
+the private history** (`e485102`, the old repository's tag); push public tags by commit
+(`git push origin <sha>:refs/tags/vX`), never the local tag name. The clone's pre-push privacy hook refused it. On the owner's side: Settings → Emails, "Keep my email addresses private" and "Block command line
 pushes that expose my email".
 
 ## Security: the two audits of 2026-11-20
