@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using AgentFactory.App.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -24,6 +25,30 @@ public partial class MainWindow : Window, IUiServices
             _ => ("", ""),
         };
         if (markdown.Length > 0) new Controls.MarkdownWindow(title, markdown).Show(this);
+    }
+
+    /// <summary>"Kopírovat log" in Průběh: the selected session's events, one line each, as on screen.</summary>
+    private async void OnCopyLog(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await CopyToClipboardAsync(string.Join(Environment.NewLine,
+            _viewModel.RunSessions.Events.Select(row => $"{row.Time}  [{row.Label}]  {row.Text}")), "Log zkopírován do schránky.");
+
+    /// <summary>The copy button above the node browser's console.</summary>
+    private async void OnCopyConsole(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await CopyToClipboardAsync(string.Join(Environment.NewLine,
+            _viewModel.RunSessions.ConsoleLines.Select(row => row.Text)), "Konzole zkopírována do schránky.");
+
+    private async Task CopyToClipboardAsync(string text, string done)
+    {
+        if (text.Length == 0 || Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            _viewModel.StatusText = done;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _viewModel.StatusText = $"Kopírování selhalo: {ex.Message}";
+        }
     }
 
     /// <summary>Ctrl+Enter in a message box (<c>TextBox.composer</c>) runs the command in its Tag: the consultation, the refinement.</summary>
@@ -339,7 +364,7 @@ public partial class MainWindow : Window, IUiServices
                 Spacing = 16,
                 Children =
                 {
-                    new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new SelectableTextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                     new StackPanel
                     {
                         Orientation = Avalonia.Layout.Orientation.Horizontal,

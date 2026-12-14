@@ -704,6 +704,18 @@ Owner: "všechny pluginy by měly umět odhlášení a disable". Two different t
   Fluent 12's tab underline is `Border#PART_SelectedPipe` and needs the `:selected` selector to win. The graph
   (`FlowGraphView`) draws its own theme colours: a dot-grid board, cards with a tool-coloured icon tile, a status pill
   and a glow for selected, running and waiting nodes.
+- **Every output can be selected and copied** (owner, 2026-12-14: "potrebujeme aby se vsechny vystupy daly
+  kopirovat"). Text the app *shows* (status line, forecasts, deviation and refinement chat, inspector values, consultation,
+  Průběh, Historie, plugin cards, limits, remote addresses, the yes/no dialog) is a `SelectableTextBlock`; markdown and the
+  diff already were, the plugin output is a read-only TextBox. Drag selects, Ctrl+C copies, and `Controls/CopyMenu.cs`
+  gives every one a Czech right-click menu ("Kopírovat vše" with no selection, "Kopírovat výběr", "Vybrat vše"); Průběh
+  has "Kopírovat log" (the selected session's events as text) and the browser console a copy button. **Use
+  `SelectableTextBlock` for any new output, `TextBlock` only for labels.** Not selectable on purpose: rows of lists where
+  a click selects the item (sessions, tasks, runs, tool sessions, model pickers) and text inside buttons, because the
+  selectable text would swallow that click. Traps paid for: class styles must be written `:is(TextBlock).hint` (a plain
+  `TextBlock.hint` misses the derived type, see the trap above); Fluent's own English, copy-only flyout won over a style
+  setter for `ContextFlyout`, so the menu is set on `Loaded` in code; a selection is kept by offset, so it is cleared
+  when the text changes (a replaced status line showed part of the new text highlighted). Verified headless.
 - **Icons: Fluent UI System Icons through `FluentIcons.Avalonia`** (MIT, 2.1.345, built for Avalonia 12; owner
   2026-11-20), not emoji: emoji render in colour, differently per OS and font, and clash with the Fluent theme.
   XAML uses `<ic:SymbolIcon Symbol="…" />` (`xmlns:ic="using:FluentIcons.Avalonia"`); the custom-drawn graph uses

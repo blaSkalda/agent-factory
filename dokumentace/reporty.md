@@ -9,8 +9,19 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   mojibake (`NainstalovanÃ©`). Příčina: Windows PowerShell 5.1 čte skript bez BOM v kódové stránce ANSI a nativnímu
   programu předává argumenty v kódové stránce konzole. Oprava: `release.ps1` a `build.ps1` uložené jako UTF-8 s BOM,
   poznámky jdou do `gh` přes UTF-8 soubor (`--notes-file`). Ověřeno v PS 5.1: skript se načte se správným „é“ a „ř“,
-  zápis a čtení souboru beze ztráty; skutečné vydání s novým skriptem zatím neproběhlo. Stará vydání v soukromém repu
-  opravená nejsou (veřejné v0.0.45 má poznámky v pořádku). ✅
+  zápis a čtení souboru beze ztráty; skutečné vydání s novým skriptem zatím neproběhlo. Veřejné v0.0.45 má poznámky
+  v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
+  přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
+
+## 2026-12-14 — všechny výstupy jdou kopírovat
+
+- Na pokyn majitele („potrebujeme aby se vsechny vystupy daly kopirovat“): 50 výstupních textů v hlavním okně
+  (stavový řádek, předpověď spotřeby, odchylka a chat s plánovačem, inspektor uzlu, porada, Průběh, Historie, Pluginy,
+  limity, vzdálené ovládání) je `SelectableTextBlock`, stejně jako potvrzovací dialog; české menu na pravém tlačítku
+  (`Controls/CopyMenu.cs`: „Kopírovat vše“ / „Kopírovat výběr“, „Vybrat vše“), Průběh má „Kopírovat log“ a konzole
+  prohlížeče tlačítko pro celou konzoli. Ověřeno headless: výběr + kopie, obě položky menu i „Kopírovat log“ naplnily
+  schránku, styly tříd (`hint`, `mono`…) platí i pro vybíratelný text. 394/394 testů. Mimo: popisky v seznamech, kde
+  klik vybírá položku (sessions, úlohy, běhy, výběry modelů), a texty uvnitř tlačítek. ✅
 
 ## 2026-12-10 — vydání 0.0.45
 

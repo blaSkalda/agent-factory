@@ -141,50 +141,47 @@
             <Setter Property="Background" Value="{DynamicResource AppBackground}" />
         </Style>
 
+        <!-- Every output is a SelectableTextBlock (owner, 2026-12-14: "všechny výstupy se daly kopírovat"); its Czech
+             right-click menu is set in code (Controls/CopyMenu.cs). The class styles below are written as :is(TextBlock)
+             so they reach SelectableTextBlock too (a plain type selector matches the exact type only). -->
         <!-- Typography: section labels, hints and captions in the muted colour, not by opacity. -->
-        <Style Selector="TextBlock.section">
+        <Style Selector=":is(TextBlock).section">
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
             <Setter Property="Margin" Value="0,16,0,6" />
         </Style>
-        <Style Selector="TextBlock.title">
+        <Style Selector=":is(TextBlock).title">
             <Setter Property="FontSize" Value="20" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="LetterSpacing" Value="-0.3" />
         </Style>
-        <Style Selector="TextBlock.subtitle">
+        <Style Selector=":is(TextBlock).subtitle">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="TextBlock.hint">
+        <Style Selector=":is(TextBlock).hint">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
-        <Style Selector="TextBlock.label">
+        <Style Selector=":is(TextBlock).label">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
-        <Style Selector="TextBlock.mono">
+        <Style Selector=":is(TextBlock).mono">
             <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,monospace" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Opacity" Value="0.85" />
         </Style>
-        <Style Selector="TextBlock.error">
+        <Style Selector=":is(TextBlock).error">
             <Setter Property="Foreground" Value="#E5534B" />
         </Style>
-        <Style Selector="TextBlock.warning">
+        <Style Selector=":is(TextBlock).warning">
             <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
         </Style>
-        <Style Selector="SelectableTextBlock.error">
-            <Setter Property="Foreground" Value="#E5534B" />
-        </Style>
-        <Style Selector="SelectableTextBlock.warning">
-            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
-        </Style>
-        <Style Selector="TextBlock.success">
+        <Style Selector=":is(TextBlock).success">
             <Setter Property="Foreground" Value="{StaticResource ImagesBrush}" />
         </Style>
         <Style Selector="ic|SymbolIcon.info">
@@ -359,13 +356,13 @@
             <Setter Property="BorderThickness" Value="0,0,0,1" />
             <Setter Property="Padding" Value="12,8" />
         </Style>
-        <Style Selector="TextBlock.caption">
+        <Style Selector=":is(TextBlock).caption">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
             <Setter Property="LetterSpacing" Value="0.6" />
         </Style>
-        <Style Selector="TextBlock.muted">
+        <Style Selector=":is(TextBlock).muted">
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
         </Style>
@@ -413,10 +410,10 @@
             <Setter Property="Padding" Value="12,5" />
         </Style>
 
-        <Style Selector="TextBlock.ready">
+        <Style Selector=":is(TextBlock).ready">
             <Setter Property="Foreground" Value="{StaticResource ImagesBrush}" />
         </Style>
-        <Style Selector="TextBlock.attention">
+        <Style Selector=":is(TextBlock).attention">
             <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
         </Style>
     </Application.Styles>

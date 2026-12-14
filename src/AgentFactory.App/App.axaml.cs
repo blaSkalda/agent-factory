@@ -32,6 +32,7 @@ public partial class App : Application
             e.SetObserved();
         };
 
+        Controls.CopyMenu.Register();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = new MainWindow();
 

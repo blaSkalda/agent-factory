@@ -123,7 +123,7 @@
                 Background="{DynamicResource PanelHeader}">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <ic:SymbolIcon Symbol="Info" FontSize="14" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12.5"
+                <SelectableTextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12.5"
                            Foreground="{DynamicResource MutedText}" />
             </StackPanel>
         </Border>
@@ -154,13 +154,13 @@
                                 <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Gauge" FontSize="16" VerticalAlignment="Top" Margin="0,1,8,0" />
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="Odhad spotřeby" FontWeight="SemiBold" FontSize="12.5" />
-                                    <TextBlock Text="{Binding SpendForecastText}" FontSize="12" TextWrapping="Wrap" />
+                                    <SelectableTextBlock Text="{Binding SpendForecastText}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
                         <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasResumeOffer}" Margin="14,0,14,12" Classes="callout warn">
                             <StackPanel Spacing="8">
-                                <TextBlock Text="{Binding ResumeOfferText}" TextWrapping="Wrap" />
+                                <SelectableTextBlock Text="{Binding ResumeOfferText}" TextWrapping="Wrap" />
                                 <Button Classes="accent" Command="{Binding AcceptResumeOfferCommand}" HorizontalAlignment="Left">
                                     <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowForward" FontSize="16" /><TextBlock Text="Pokračovat od stavu" VerticalAlignment="Center" /></StackPanel>
                                 </Button>
@@ -170,7 +170,7 @@
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Spustit celé" Command="{Binding CancelResumeCommand}" VerticalAlignment="Top" Margin="8,0,0,0"
                                         ToolTip.Tip="Zrušit pokračování: flow pak poběží celý od začátku." />
-                                <TextBlock Text="{Binding ResumeText}" TextWrapping="Wrap" />
+                                <SelectableTextBlock Text="{Binding ResumeText}" TextWrapping="Wrap" />
                             </DockPanel>
                         </Border>
 
@@ -213,7 +213,7 @@
                                         <ic:SymbolIcon DockPanel.Dock="Left" Symbol="PlugDisconnected" FontSize="18" Margin="0,0,10,0" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" />
                                         <Button DockPanel.Dock="Right" Classes="small" Content="Připojit…" Command="{Binding ShowPluginsCommand}"
                                                 VerticalAlignment="Center" Margin="8,0,0,0" />
-                                        <TextBlock Text="{Binding TeamWarning}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" />
+                                        <SelectableTextBlock Text="{Binding TeamWarning}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" />
                                     </DockPanel>
                                 </Border>
                                 <Border Classes="callout warn" Margin="0,0,0,8"
@@ -296,7 +296,7 @@
                                             </Button>
                                             <Button Classes="danger" Content="Ukončit běh" Command="{Binding StopStepwiseCommand}" IsEnabled="{Binding !IsRefining}" />
                                         </WrapPanel>
-                                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding DeviationChanges}"
+                                        <SelectableTextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding DeviationChanges}"
                                                    IsVisible="{Binding DeviationChanges, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                         <TextBlock Classes="hint" TextWrapping="Wrap"
                                                    Text="Návrh dalších kroků je v grafu. Uprav ho v chatu s plánovačem níž (nebo v panelu uzlu) a pokračuj; hotové uzly zůstanou, jak doběhly." />
@@ -335,12 +335,12 @@
                                                 <DataTemplate x:DataType="vm:RefineTurnViewModel">
                                                     <StackPanel Spacing="4" Margin="0,4,0,4">
                                                         <Border Classes="chip" HorizontalAlignment="Right" MaxWidth="320" Padding="10,6" Background="{DynamicResource AccentSoft}">
-                                                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" />
+                                                            <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" />
                                                         </Border>
                                                         <Border HorizontalAlignment="Left" Padding="10,6" CornerRadius="10" Background="{DynamicResource SurfaceAlt}">
                                                             <StackPanel Spacing="2">
-                                                                <TextBlock Classes="hint" Text="{Binding Time, StringFormat='Plánovač · {0}'}" />
-                                                                <TextBlock Text="{Binding Changes}" TextWrapping="Wrap" FontSize="12.5" />
+                                                                <SelectableTextBlock Classes="hint" Text="{Binding Time, StringFormat='Plánovač · {0}'}" />
+                                                                <SelectableTextBlock Text="{Binding Changes}" TextWrapping="Wrap" FontSize="12.5" />
                                                             </StackPanel>
                                                         </Border>
                                                     </StackPanel>
@@ -363,14 +363,14 @@
                                 </Border>
 
                                 <TextBlock Classes="section" Text="Flow" />
-                                <TextBlock Text="{Binding FlowSummary}" TextWrapping="Wrap" FontSize="12.5"
+                                <SelectableTextBlock Text="{Binding FlowSummary}" TextWrapping="Wrap" FontSize="12.5"
                                            IsVisible="{Binding FlowSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <ItemsControl ItemsSource="{Binding FlowNotes}" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="x:String">
                                             <DockPanel>
                                                 <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="14" Margin="0,4,6,0" VerticalAlignment="Top" Foreground="{StaticResource WarningBrush}" />
-                                                <TextBlock Classes="hint warning" Text="{Binding}" />
+                                                <SelectableTextBlock Classes="hint warning" Text="{Binding}" />
                                             </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -465,7 +465,7 @@
                                                                         <TextBlock Text="{Binding KindLabel}" FontWeight="SemiBold" FontSize="14" />
                                                                         <StackPanel Orientation="Horizontal" Spacing="5">
                                                                             <Ellipse Width="7" Height="7" Fill="{Binding StateBrush}" VerticalAlignment="Center" />
-                                                                            <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                                            <SelectableTextBlock Text="{Binding StateText}" FontSize="12" Foreground="{DynamicResource MutedText}" />
                                                                         </StackPanel>
                                                                     </StackPanel>
                                                                 </StackPanel>
@@ -476,7 +476,7 @@
                                                                         ToolTip.Tip="Hlášeno nástrojem. Claude: tokeny, ekvivalent ceny API (předplatné Max ji neplatí, čerpá z limitů) a stav 5h a týdenního limitu účtu; přírůstek limitu zahrnuje i souběžně běžící uzly. Codex a Antigravity hlásí jen tokeny.">
                                                                 <ic:SymbolIcon DockPanel.Dock="Left" Symbol="DataUsage" IconVariant="Regular" FontSize="14" Opacity="0.7"
                                                                                VerticalAlignment="Top" Margin="0,1,6,0" />
-                                                                <TextBlock Text="{Binding UsageText}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                                                                <SelectableTextBlock Text="{Binding UsageText}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
                                                             </DockPanel>
 
                                                             <!-- What the node will probably spend, from earlier runs' nodes (never computed from the prompt). -->
@@ -484,7 +484,7 @@
                                                                         ToolTip.Tip="Odhad z dokončených uzlů minulých běhů se stejným nástrojem, druhem uzlu a modelem (při méně než 3 uzlech z širší skupiny). Medián a rozpětí, ve kterém byla většina z nich. Pohyb 5h okna zahrnuje i souběžně běžící uzly a tvoje vlastní používání účtu mezitím, takže je to hrubý odhad.">
                                                                 <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Gauge" IconVariant="Regular" FontSize="14" Opacity="0.7"
                                                                                VerticalAlignment="Top" Margin="0,1,6,0" />
-                                                                <TextBlock Text="{Binding EstimateText, StringFormat='Odhad: {0}'}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                                                                <SelectableTextBlock Text="{Binding EstimateText, StringFormat='Odhad: {0}'}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
                                                             </DockPanel>
 
                                                             <!-- Step into the node's own tool session, interactively, in a terminal window. -->
@@ -494,7 +494,7 @@
                                                                         ToolTip.Tip="Otevře session uzlu v jeho vlastním CLI (claude / codex / agy) v okně terminálu, ve složce repozitáře. Mluvíš se stejným agentem, který práci dělal; ukončíš ho /exit. Dokud je otevřená, továrna do ní opravy neposílá. Ne, když uzel právě běží.">
                                                                     <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="WindowConsole" IconVariant="Regular" FontSize="15" /><TextBlock Text="Vstoupit do session" VerticalAlignment="Center" /></StackPanel>
                                                                 </Button>
-                                                                <TextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                <SelectableTextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                             </DockPanel>
 
                                                             <!-- Continuing a past run: take this finished node over, or run it (and what follows) again. -->
@@ -504,7 +504,7 @@
                                                                             Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleRerunCommand}" CommandParameter="{Binding}">
                                                                         <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowClockwise" IconVariant="Regular" FontSize="15" /><TextBlock Text="{Binding RerunButton}" VerticalAlignment="Center" /></StackPanel>
                                                                     </Button>
-                                                                    <TextBlock Text="{Binding RerunText}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" />
+                                                                    <SelectableTextBlock Text="{Binding RerunText}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" />
                                                                 </DockPanel>
                                                             </Border>
 
@@ -562,13 +562,13 @@
                                                                             </DataTemplate>
                                                                         </ItemsControl.ItemTemplate>
                                                                     </ItemsControl>
-                                                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultMembersText}" />
+                                                                    <SelectableTextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultMembersText}" />
                                                                     <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConsultRounds}">
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate x:DataType="vm:ConsultRoundRow">
                                                                                 <StackPanel Spacing="8" Margin="0,0,0,12">
                                                                                     <Border Classes="chip" HorizontalAlignment="Left">
-                                                                                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Question}" />
+                                                                                        <SelectableTextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Question}" />
                                                                                     </Border>
                                                                                     <ItemsControl ItemsSource="{Binding Answers}">
                                                                                         <ItemsControl.ItemsPanel>
@@ -587,7 +587,7 @@
                                                                                                             <TextBlock Classes="hint" Text="přemýšlí…" />
                                                                                                         </StackPanel>
                                                                                                         <controls:MarkdownView Markdown="{Binding Text}" FontSize="12.5" IsVisible="{Binding IsDone}" />
-                                                                                                        <TextBlock Classes="error" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Failed}" Text="{Binding Error}" />
+                                                                                                        <SelectableTextBlock Classes="error" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Failed}" Text="{Binding Error}" />
                                                                                                     </StackPanel>
                                                                                                 </Border>
                                                                                             </DataTemplate>
@@ -635,7 +635,7 @@
                                                                             </DataTemplate>
                                                                         </ComboBox.ItemTemplate>
                                                                     </ComboBox>
-                                                                    <TextBlock Classes="hint" Text="{Binding Models.Selected.Description}"
+                                                                    <SelectableTextBlock Classes="hint" Text="{Binding Models.Selected.Description}"
                                                                                IsVisible="{Binding Models.Selected.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                                     <DockPanel IsVisible="{Binding HasModes}">
                                                                         <TextBlock Classes="label" Text="Režim" />
@@ -648,7 +648,7 @@
 
                                                                 <TextBlock Classes="section" Text="Plán" />
                                                                 <TextBox Text="{Binding Instruction}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" MaxHeight="420" />
-                                                                <TextBlock Classes="hint" Text="{Binding Reason, StringFormat='Proč tento nástroj: {0}'}"
+                                                                <SelectableTextBlock Classes="hint" Text="{Binding Reason, StringFormat='Proč tento nástroj: {0}'}"
                                                                            IsVisible="{Binding Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                                 <Border Classes="callout" Padding="10,6" Margin="0,6,0,0" IsVisible="{Binding Sketch}">
                                                                     <TextBlock Classes="hint" TextWrapping="Wrap"
@@ -675,8 +675,8 @@
                                                                             ToolTip.Tip="Otevře .agent-factory/context v repozitáři: flow.md a předávky uzlů." />
                                                                     <TextBlock Classes="section" Margin="0" Text="Kontext" VerticalAlignment="Center" />
                                                                 </DockPanel>
-                                                                <TextBlock Text="{Binding ContextIn}" TextWrapping="Wrap" FontSize="12" />
-                                                                <TextBlock Text="{Binding ContextOut}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" Opacity="0.8" />
+                                                                <SelectableTextBlock Text="{Binding ContextIn}" TextWrapping="Wrap" FontSize="12" />
+                                                                <SelectableTextBlock Text="{Binding ContextOut}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" Opacity="0.8" />
                                                                 <Border Classes="card" Margin="0,6,0,0" Padding="10,8" IsVisible="{Binding HasHandoff}">
                                                                     <DockPanel>
                                                                         <Button DockPanel.Dock="Top" HorizontalAlignment="Right" Padding="6,2" FontSize="11.5" Margin="0,0,0,4"
@@ -787,7 +787,7 @@
 
                         <TabItem Header="Průběh">
                             <DockPanel>
-                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" TextWrapping="Wrap"
+                            <SelectableTextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" TextWrapping="Wrap"
                                        IsVisible="{Binding CostText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <!-- Sessions (owner, 2026-11-21): the whole run or one node; for a node its log, its browser live, its
                                  images. Panels with clear 1 px edges ("hezky a moderně s jasnými hranami"). -->
@@ -832,10 +832,16 @@
                                 <Border Grid.Column="2" Classes="panel">
                                     <DockPanel>
                                         <Border Classes="panelHeader" DockPanel.Dock="Top">
+                                            <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="ghost small" VerticalAlignment="Center" Click="OnCopyLog"
+                                                    ToolTip.Tip="Zkopírovat log vybrané session do schránky (jednotlivé řádky jdou i označit myší)">
+                                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Copy" FontSize="14" /><TextBlock Text="Kopírovat log" VerticalAlignment="Center" /></StackPanel>
+                                            </Button>
                                             <StackPanel Spacing="1">
-                                                <TextBlock Text="{Binding RunSessions.SessionTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Classes="muted" Text="{Binding RunSessions.SessionSubtitle}" TextTrimming="CharacterEllipsis" />
+                                                <SelectableTextBlock Text="{Binding RunSessions.SessionTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <SelectableTextBlock Classes="muted" Text="{Binding RunSessions.SessionSubtitle}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
+                                            </DockPanel>
                                         </Border>
                                         <TabControl Classes="segmented">
                                             <TabItem Header="Log">
@@ -860,7 +866,7 @@
                                                                                         Background="{Binding Badge}">
                                                                                     <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                                                                                 </Border>
-                                                                                <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" Margin="6,0,0,0"
+                                                                                <SelectableTextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" Margin="6,0,0,0"
                                                                                            Classes.mono="{Binding IsTool}"
                                                                                            Classes.error="{Binding IsError}"
                                                                                            Classes.warning="{Binding IsWarning}"
@@ -914,18 +920,18 @@
                                                                         </Button>
                                                                         <Border CornerRadius="6" Padding="10,4" Background="{DynamicResource PanelBackground}"
                                                                                 BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
-                                                                            <TextBlock Text="{Binding RunSessions.BrowserPage}" Classes="mono" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                                            <SelectableTextBlock Text="{Binding RunSessions.BrowserPage}" Classes="mono" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                                                                         </Border>
                                                                     </DockPanel>
                                                                 </Border>
                                                                 <Panel Background="{DynamicResource ViewportBackground}">
                                                                     <Image Source="{Binding RunSessions.BrowserFrame}" Stretch="Uniform" Margin="8" />
-                                                                    <TextBlock Text="{Binding RunSessions.BrowserStatus}" Foreground="#9AA1AC" FontSize="12" TextWrapping="Wrap" MaxWidth="420"
+                                                                    <SelectableTextBlock Text="{Binding RunSessions.BrowserStatus}" Foreground="#9AA1AC" FontSize="12" TextWrapping="Wrap" MaxWidth="420"
                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                                                                                IsVisible="{Binding !RunSessions.IsLive}" />
                                                                     <Border Classes="callout warn" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12"
                                                                             IsVisible="{Binding RunSessions.SelectedSession.SoundNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
-                                                                        <TextBlock Text="{Binding RunSessions.SelectedSession.SoundNote, FallbackValue=''}" TextWrapping="Wrap" FontSize="12" />
+                                                                        <SelectableTextBlock Text="{Binding RunSessions.SelectedSession.SoundNote, FallbackValue=''}" TextWrapping="Wrap" FontSize="12" />
                                                                     </Border>
                                                                 </Panel>
                                                             </DockPanel>
@@ -936,6 +942,8 @@
                                                             <DockPanel>
                                                                 <Border Classes="panelHeader" DockPanel.Dock="Top" Padding="12,6">
                                                                     <DockPanel>
+                                                                        <Button DockPanel.Dock="Right" Classes="ghost small" Padding="6,2" Margin="8,0,0,0" Click="OnCopyConsole"
+                                                                                ToolTip.Tip="Zkopírovat celou konzoli do schránky"><ic:SymbolIcon Symbol="Copy" FontSize="13" /></Button>
                                                                         <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding RunSessions.ConsoleLines.Count}" />
                                                                         <TextBlock Classes="caption" Text="KONZOLE" />
                                                                     </DockPanel>
@@ -1035,7 +1043,7 @@
 
                         <TabItem Header="Diff">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" />
+                                <SelectableTextBlock DockPanel.Dock="Bottom" Text="{Binding CostText}" Opacity="0.7" Margin="4,6,0,0" />
                                 <controls:DiffView Diff="{Binding DiffText}" RepoPath="{Binding RepoPath}" />
                             </DockPanel>
                         </TabItem>
@@ -1081,8 +1089,8 @@
                                                             <TextBox Text="{Binding RenameText}" MinWidth="320" />
                                                             <Button Classes="accent small" Content="Uložit" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).FinishRenameCommand}" CommandParameter="{Binding}" />
                                                         </StackPanel>
-                                                        <TextBlock Classes="mono" FontSize="11.5" Foreground="{DynamicResource MutedText}" Text="{Binding Repo}" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock FontSize="12.5" Text="{Binding FlowText}" TextWrapping="Wrap" />
+                                                        <SelectableTextBlock Classes="mono" FontSize="11.5" Foreground="{DynamicResource MutedText}" Text="{Binding Repo}" TextTrimming="CharacterEllipsis" />
+                                                        <SelectableTextBlock FontSize="12.5" Text="{Binding FlowText}" TextWrapping="Wrap" />
                                                         <TextBlock Classes="hint" FontSize="12">
                                                             <Run Text="{Binding LastRunText}" /><Run Text="  ·  " /><Run Text="{Binding UpdatedText}" />
                                                         </TextBlock>
@@ -1174,9 +1182,9 @@
                                         <ic:SymbolIcon Symbol="Delete" FontSize="16" />
                                     </Button>
                                 </StackPanel>
-                                <TextBlock Text="{Binding SelectedRun.Title}" Classes="title" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <SelectableTextBlock Text="{Binding SelectedRun.Title}" Classes="title" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </DockPanel>
-                            <TextBlock Text="{Binding RunSummary}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
+                            <SelectableTextBlock Text="{Binding RunSummary}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
                         </StackPanel>
                         <TabControl>
                             <TabItem Header="Uzly a sessions">
@@ -1192,7 +1200,7 @@
                                                             <Border Background="{Binding Badge}" CornerRadius="3" />
                                                             <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="4">
                                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                                                <TextBlock Text="{Binding Header}" Opacity="0.7" FontSize="12" />
+                                                                <SelectableTextBlock Text="{Binding Header}" Opacity="0.7" FontSize="12" />
                                                                 <DockPanel>
                                                                     <Button DockPanel.Dock="Right" IsVisible="{Binding CanContinue}" Margin="6,0,0,0" VerticalAlignment="Center"
                                                                             Command="{Binding $parent[ItemsControl].((vm:HistoryViewModel)DataContext).EnterSessionCommand}"
@@ -1200,9 +1208,9 @@
                                                                             ToolTip.Tip="Otevře session uzlu v jeho vlastním CLI (claude / codex / agy) v okně terminálu, ve složce repozitáře. Mluvíš se stejným agentem, který práci dělal; ukončíš ho /exit.">
                                                                         <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="WindowConsole" IconVariant="Regular" FontSize="15" /><TextBlock Text="Vstoupit do session" VerticalAlignment="Center" /></StackPanel>
                                                                     </Button>
-                                                                    <TextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                    <SelectableTextBlock Text="{Binding SessionText}" Classes="mono" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                                 </DockPanel>
-                                                                <TextBlock Text="{Binding UsageText, StringFormat='Spotřeba: {0}'}" IsVisible="{Binding HasUsage}"
+                                                                <SelectableTextBlock Text="{Binding UsageText, StringFormat='Spotřeba: {0}'}" IsVisible="{Binding HasUsage}"
                                                                            FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
                                                                 <DockPanel IsVisible="{Binding CanContinue}" Margin="0,4,0,0">
                                                                     <Button DockPanel.Dock="Right" Content="Pokračovat" Margin="6,0,0,0" VerticalAlignment="Bottom"
@@ -1221,7 +1229,7 @@
                                         <ItemsControl ItemsSource="{Binding FollowUpLog}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" />
+                                                    <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" />
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -1266,7 +1274,7 @@
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <Button Content="Najít sessions" Command="{Binding ScanToolSessionsCommand}" />
                                             <Button Content="Smazat všechny nalezené" Command="{Binding DeleteAllToolSessionsCommand}" />
-                                            <TextBlock Text="{Binding ToolSessionsSummary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <SelectableTextBlock Text="{Binding ToolSessionsSummary}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                         </StackPanel>
                                     </StackPanel>
                                     <ListBox ItemsSource="{Binding ToolSessions}">
@@ -1328,7 +1336,7 @@
                                             <Button DockPanel.Dock="Right" Classes="small" Content="Aktualizovat" Command="{Binding UpdateToolsNowCommand}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             <StackPanel>
                                                 <TextBlock Text="Nástroje" FontWeight="SemiBold" FontSize="12.5" />
-                                                <TextBlock Text="{Binding ToolsStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                <SelectableTextBlock Text="{Binding ToolsStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1337,7 +1345,7 @@
                                             <Button DockPanel.Dock="Right" Classes="small" Content="Zkontrolovat" Command="{Binding CheckAppNowCommand}" IsEnabled="{Binding CanCheckApp}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             <StackPanel>
                                                 <TextBlock Text="Agent Factory" FontWeight="SemiBold" FontSize="12.5" />
-                                                <TextBlock Text="{Binding AppStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                                <SelectableTextBlock Text="{Binding AppStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1364,7 +1372,7 @@
                                     <NumericUpDown Value="{Binding Threshold}" Minimum="50" Maximum="99" Increment="1" FormatString="0" Width="130" />
                                     <TextBlock Text="% využití okna" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12.5" />
                                 </StackPanel>
-                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
+                                <SelectableTextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedText}" />
                                 <ItemsControl ItemsSource="{Binding Rows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:LimitRow">
@@ -1373,8 +1381,8 @@
                                                     <Border DockPanel.Dock="Right" Classes="pill warn" IsVisible="{Binding IsOver}" VerticalAlignment="Center">
                                                         <TextBlock Text="nad prahem, uzly čekají" FontSize="11" />
                                                     </Border>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Width="210" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    <SelectableTextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Width="210" VerticalAlignment="Center" />
+                                                    <SelectableTextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                 </DockPanel>
                                             </Border>
                                         </DataTemplate>
@@ -1398,7 +1406,7 @@
                                                            ToolTip.Tip="Z telefonu uvidíš běh (uzly, log, předávky), schválíš nebo vrátíš k opravě a můžeš flow zastavit. Server běží v aplikaci a poslouchá jen na tomto počítači, na adrese Tailscale a (když povolíš) v domácí síti. Každý požadavek nese klíč z QR kódu. Windows se může jednou zeptat na povolení ve firewallu." />
                                         </StackPanel>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12.5" />
+                                    <SelectableTextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12.5" />
                                     <Border Classes="callout warn" IsVisible="{Binding !HasTailscale}">
                                         <DockPanel>
                                             <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Shield" FontSize="18" Margin="0,0,10,0" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Top" />
@@ -1497,16 +1505,16 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
+                                                <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedText}" />
                                                 <Border CornerRadius="8" Background="{DynamicResource SurfaceAlt}" Padding="10,8">
                                                     <StackPanel Spacing="4">
                                                         <DockPanel>
                                                             <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Wallet" FontSize="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}" VerticalAlignment="Top" />
-                                                            <TextBlock Text="{Binding Billing}" TextWrapping="Wrap" FontSize="12" />
+                                                            <SelectableTextBlock Text="{Binding Billing}" TextWrapping="Wrap" FontSize="12" />
                                                         </DockPanel>
                                                         <DockPanel>
                                                             <ic:SymbolIcon DockPanel.Dock="Left" Symbol="PlugConnected" FontSize="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}" VerticalAlignment="Top" />
-                                                            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12"
+                                                            <SelectableTextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12"
                                                                        Classes.ready="{Binding IsReady}" Classes.attention="{Binding NeedsAttention}" />
                                                         </DockPanel>
                                                     </StackPanel>
@@ -1549,7 +1557,7 @@
                                                     <TextBlock DockPanel.Dock="Left" Classes="label mono" Text="{Binding SecretName}" />
                                                     <TextBox Text="{Binding SecretInput}" PasswordChar="●" />
                                                 </DockPanel>
-                                                <TextBlock Classes="hint" Text="{Binding Message}" Margin="0"
+                                                <SelectableTextBlock Classes="hint" Text="{Binding Message}" Margin="0"
                                                            IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                             </StackPanel>
                                     </Border>
