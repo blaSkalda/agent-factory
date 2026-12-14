@@ -13,6 +13,14 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-14 — README podle současného stavu
+
+- Na pokyn majitele („Zkontroluj aktuálnost readme a dej to tam“): README popisovalo stav z listopadu. Doplněno:
+  odkaz na stažení (MSI, DMG, nepodepsané), upřesněné zadání a chat s plánovačem, review bez automatických kol,
+  porada s modely, postupný režim, Průběh/Diff/Obrázky/spotřeba, kopírování výstupů, úlohy a pokračování běhů,
+  Grok a obrázky přes Antigravity, limity, vzdálené ovládání, co chybí na macOS, kontroly soukromí a postup na
+  master. Bez osobních údajů. ✅
+
 ## 2026-12-14 — kontroly soukromí na veřejném repu a nastavení GitHubu
 
 - Kontroly soukromí od ChatGPT (na pokyn majitele) doplněny na veřejný master (`03dbe30`): předchozí commit `2af8d6e`
