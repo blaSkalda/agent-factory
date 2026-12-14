@@ -3,6 +3,15 @@
 Recenze, audity a měření: co se zjistilo, verdikt po bodech, co z toho plyne.
 Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem.
 
+## 2026-12-14 — rozbitá čeština v poznámkách k vydání
+
+- Na pokyn majitele („Ano, oprav“): poznámky vydání v0.0.41–v0.0.45 v soukromém repozitáři měly místo češtiny
+  mojibake (`NainstalovanÃ©`). Příčina: Windows PowerShell 5.1 čte skript bez BOM v kódové stránce ANSI a nativnímu
+  programu předává argumenty v kódové stránce konzole. Oprava: `release.ps1` a `build.ps1` uložené jako UTF-8 s BOM,
+  poznámky jdou do `gh` přes UTF-8 soubor (`--notes-file`). Ověřeno v PS 5.1: skript se načte se správným „é“ a „ř“,
+  zápis a čtení souboru beze ztráty; skutečné vydání s novým skriptem zatím neproběhlo. Stará vydání v soukromém repu
+  opravená nejsou (veřejné v0.0.45 má poznámky v pořádku). ✅
+
 ## 2026-12-10 — vydání 0.0.45
 
 - Na pokyn majitele („Ano, vydej 0.0.45“): instalátor pro macOS (PR #77). Nepodepsané (`-AllowUnsigned`, na Macu jen

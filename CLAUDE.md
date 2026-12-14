@@ -876,7 +876,10 @@ Owner, 2026-11-20: the app must update **both** the CLI tools and itself behind 
 - `installer/release.ps1` publishes the built MSI as a GitHub release (what installed copies update from).
   First release: v0.0.4, 2026-11-20. Trap paid for on that run: under Windows PowerShell 5.1 with
   `$ErrorActionPreference = 'Stop'`, redirecting a native command's stderr (`gh release view … 2>&1`) turns
-  the expected "release not found" into a fatal error; the existence check runs with `Continue`.
+  the expected "release not found" into a fatal error; the existence check runs with `Continue`. Second trap (found
+  2026-12-14, the notes of v0.0.41 to v0.0.45 in the private repository were mojibake): PowerShell 5.1 reads a script
+  without a BOM in the ANSI code page and hands native arguments over in the console's code page. `release.ps1` and
+  `build.ps1` are saved as UTF-8 **with a BOM**, and the notes go to `gh` through a UTF-8 file (`--notes-file`).
 
 ## Public repository (2026-12-10)
 

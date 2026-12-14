@@ -1,4 +1,4 @@
-# Publishes the installer as a GitHub release, which is what installed copies update from (Core/Updates/AppUpdates.cs:
+﻿# Publishes the installer as a GitHub release, which is what installed copies update from (Core/Updates/AppUpdates.cs:
 # they read the newest release of blaSkalda/agent-factory through the user's signed-in gh, download its .msi and
 # install it when the app closes).
 #
@@ -7,6 +7,9 @@
 # Builds the MSI first (installer/build.ps1), then creates the tag v<version> on the remote default branch with the
 # MSI attached. Run it after the version's PR is merged; a version that already has a release is refused, so bump
 # <Version> in src/AgentFactory.App/AgentFactory.App.csproj first.
+#
+# Saved as UTF-8 with a BOM on purpose: Windows PowerShell 5.1 reads a script without one in the ANSI code page, which
+# garbled the Czech default notes below.
 param([string]$Notes = "", [switch]$AllowUnsigned)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -51,6 +54,13 @@ elseif ($signature -ne 'Valid') {
 
 if (-not $Notes) { $Notes = "Agent Factory $version. Nainstalované kopie se aktualizují samy při zavření aplikace." }
 Write-Host "Publishing $tag ..." -ForegroundColor Cyan
-gh release create $tag $msi --repo $repo --title "Agent Factory $version" --notes $Notes
-if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
+# The notes go through a UTF-8 file, not --notes: Windows PowerShell 5.1 hands a native program's arguments over in the
+# console's code page, and Czech notes arrived on GitHub as mojibake (v0.0.41 to v0.0.45 in the private repository).
+$notesFile = Join-Path ([IO.Path]::GetTempPath()) "agent-factory-notes-$([guid]::NewGuid().ToString('N')).md"
+[IO.File]::WriteAllText($notesFile, $Notes, (New-Object System.Text.UTF8Encoding($false)))
+try {
+    gh release create $tag $msi --repo $repo --title "Agent Factory $version" --notes-file $notesFile
+    if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
+}
+finally { Remove-Item -LiteralPath $notesFile -ErrorAction SilentlyContinue }
 Write-Host "Done: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green

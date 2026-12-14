@@ -1,4 +1,4 @@
-# Builds the Agent Factory installer: publishes a self-contained single-file AgentFactory.exe (win-x64, no
+﻿# Builds the Agent Factory installer: publishes a self-contained single-file AgentFactory.exe (win-x64, no
 # .NET runtime needed on the target) and wraps it in a per-user MSI. The version comes from <Version> in
 # src/AgentFactory.App/AgentFactory.App.csproj, so the app and the MSI never disagree.
 #
