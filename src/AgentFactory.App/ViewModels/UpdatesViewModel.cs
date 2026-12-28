@@ -49,11 +49,19 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         }
         else
         {
-            _appStatus = OperatingSystem.IsMacOS()
-                ? "na macOS sama neaktualizuje: novou verzi stáhni z vydání na GitHubu (AgentFactory-…-macos-….dmg)"
-                : "jen u nainstalované verze (tahle běží ze zdrojáků)";
+            _appStatus = NotUpdatingReason();
         }
         _toolsStatus = lastToolUpdate is { } last ? $"naposledy {last.LocalDateTime:d. M. HH:mm}" : "zatím neproběhla";
+    }
+
+    /// <summary>Why this copy does not update itself: only the Windows MSI install does.</summary>
+    private static string NotUpdatingReason()
+    {
+        if (OperatingSystem.IsMacOS())
+            return "na macOS sama neaktualizuje: novou verzi stáhni z vydání na GitHubu (AgentFactory-…-macos-….dmg)";
+        if (OperatingSystem.IsLinux())
+            return "na Linuxu sama neaktualizuje: novou verzi stáhni z vydání na GitHubu (AgentFactory-…-linux-….AppImage)";
+        return "jen u nainstalované verze (tahle běží ze zdrojáků)";
     }
 
     public ToolUpdater Tools { get; }

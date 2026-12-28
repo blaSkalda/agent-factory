@@ -888,6 +888,26 @@ Owner, 2026-11-20: the app must update **both** the CLI tools and itself behind 
   started from the mounted DMG and was still running after 20 s; but GitHub cancelled the first two attempts after
   15 min in the queue ("not acquired … capacity constraints" for macOS runners) while a Linux job started at once, so
   a release's DMGs can come late or need "Re-run jobs". First release with DMGs: v0.0.45 (the runner started ~5 min after publishing).
+- **Linux** (owner, 2026-12-28: "zjistil jsem, že nemáme image pro linux"; of the formats offered: AppImage, x64 and
+  arm64). `.github/workflows/linux.yml` runs `installer/linux/build.sh` for `linux-x64` (runner `ubuntu-24.04`) and
+  `linux-arm64` (`ubuntu-24.04-arm`) when a release is published, and attaches
+  `AgentFactory-<version>-linux-<arch>.AppImage`; by hand for an existing tag; on a pull request touching the Linux build
+  it only builds and keeps the files as workflow artifacts. **The AppImage is put together by the script, without
+  appimagetool**: the self-contained publish goes into an AppDir (`AppRun`, `agent-factory.desktop`, the 256 px icon),
+  `mksquashfs` (zstd, root-owned, fixed times) packs it, and the file is the runtime followed by that image. The only
+  download is the runtime, from the dated release `20251108` of `AppImage/type2-runtime`, checked against a sha256 in
+  the script (GitHub's own digest of the asset, read 2026-12-28); **change the release and both hashes together.** That
+  runtime is static: no `libfuse2` on the user's machine, only `fusermount`; without FUSE (containers, the CI runner)
+  `--appimage-extract-and-run` unpacks first. X11 libraries are not bundled, as AppImages do: a desktop has
+  `libICE`/`libSM`/`libX11`/fontconfig, a bare WSL or server image does not, and the app then dies at start with
+  `DllNotFoundException: libICE.so.6`. `PathRepair` asks the login shell on Linux too (`/bin/bash` when `$SHELL` is
+  unusable): a menu-started app does not get what `.bashrc` adds (nvm, `~/.local/bin`). Measured 2026-12-28 in WSL
+  Ubuntu 22.04 (the real `build.sh`, with `dotnet publish` done on Windows for `linux-x64` and handed over, because that
+  WSL has no SDK; libICE/libSM fetched with apt for the run): 58 MB, mounted over FUSE and with
+  `--appimage-extract-and-run` the app was still running after 25 s and 15 s with its window on WSLg, 171 MB RSS, data
+  folder created. **Not on Linux**, as on macOS: self-update, API keys stored by the app, "Vstoupit do session", installs
+  of Claude Code and agy from the app; no desktop-menu entry unless the user's AppImage tool adds one. Unsigned.
+  Nobody has used the app on a Linux desktop by hand.
 - `installer/release.ps1` publishes the built MSI as a GitHub release (what installed copies update from).
   First release: v0.0.4, 2026-11-20. Trap paid for on that run: under Windows PowerShell 5.1 with
   `$ErrorActionPreference = 'Stop'`, redirecting a native command's stderr (`gh release view … 2>&1`) turns

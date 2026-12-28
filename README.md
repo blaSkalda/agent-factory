@@ -15,6 +15,9 @@ Poslední vydání: [github.com/blaSkalda/agent-factory/releases/latest](https:/
 - **Windows:** `AgentFactory-<verze>.msi`. Instaluje se jen pro tvůj účet, bez práv správce, .NET není potřeba.
   Aktualizuje se sama.
 - **macOS:** `AgentFactory-<verze>-macos-arm64.dmg` (Apple Silicon) nebo `-macos-x64.dmg` (Intel).
+- **Linux:** `AgentFactory-<verze>-linux-x64.AppImage` nebo `-linux-arm64.AppImage`. Jeden soubor pro každou
+  distribuci s glibc: `chmod +x AgentFactory-*.AppImage` a spustit. Kde chybí FUSE (kontejner, WSL), přidej
+  `--appimage-extract-and-run`.
 
 Instalátory zatím **nejsou podepsané**. Windows a antivirus na to mohou upozornit; na Macu při prvním spuštění
 povol aplikaci v Nastavení systému → Soukromí a zabezpečení → „Přesto otevřít“.
@@ -99,8 +102,8 @@ Tamtéž:
   vydání tohoto repozitáře (přes tvoje přihlášené `gh`), novou verzi stáhne, ověří kontrolní součet
   a nainstaluje při zavření. Obojí jde vypnout.
 
-Na macOS zatím chybí: aktualizace aplikace, ukládání API klíčů (berou se z prostředí), „Vstoupit do session“
-a instalace Claude Code a Antigravity z aplikace.
+Na macOS a Linuxu zatím chybí: aktualizace aplikace, ukládání API klíčů (berou se z prostředí), „Vstoupit do
+session“ a instalace Claude Code a Antigravity z aplikace.
 
 ## Vývoj
 
@@ -142,6 +145,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/release.ps1
 ```
 
 Vydá MSI jako GitHub release `v<verze>` (nepodepsané jen s `-AllowUnsigned`). Vydání spustí workflow, který
-postaví a přiloží oba DMG pro macOS.
+postaví a přiloží oba DMG pro macOS, a druhý, který postaví a přiloží oba AppImage pro Linux.
 
 Architektura a důvody rozhodnutí jsou v [CLAUDE.md](CLAUDE.md), stav a rozhodnutí v [dokumentace/](dokumentace/).

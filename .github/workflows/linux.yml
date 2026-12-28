@@ -1,0 +1,118 @@
+# Linux AppImages. installer/release.ps1 publishes the Windows MSI as release v<version>; this workflow then builds
+# AgentFactory-<version>-linux-x64.AppImage and -arm64.AppImage, each on a runner of its own architecture (so the
+# result is started for real), and attaches them to that release.
+# Run it by hand (Actions -> Linux AppImage -> Run workflow) to rebuild an existing release. A pull request that
+# touches the Linux build only builds the AppImages and keeps them as workflow artifacts (nothing is attached).
+name: Linux AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to (e.g. v0.0.48)
+        required: true
+  pull_request:
+    paths:
+      - installer/linux/**
+      - .github/workflows/linux.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  appimage:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag
+        if: env.TAG != ''
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $TAG" >&2; exit 1; }
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TAG || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check release history before building
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          base="refs/remotes/origin/$DEFAULT_BRANCH"
+          git rev-parse --verify "$base" >/dev/null
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! git cat-file -e "$base:tools/privacy.py" 2>/dev/null; then
+            base=HEAD # first rollout, before the policy is on the default branch
+          fi
+          git show "$base:tools/privacy.py" > "$RUNNER_TEMP/privacy.py"
+          python3 -I "$RUNNER_TEMP/privacy.py" setup
+          python3 -I "$RUNNER_TEMP/privacy.py" check
+
+      - name: Tag matches the app version
+        if: env.TAG != ''
+        run: |
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/AgentFactory.App/AgentFactory.App.csproj | head -1)"
+          [[ "v$version" == "$TAG" ]] || { echo "tag $TAG does not match version $version" >&2; exit 1; }
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tools for packing and for starting the app without a screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools xvfb libice6 libsm6 libx11-6 libfontconfig1
+
+      - name: Build the AppImage
+        run: |
+          chmod +x installer/linux/build.sh
+          installer/linux/build.sh "${{ matrix.rid }}" "$RUNNER_TEMP/out"
+
+      - name: Inspect application payload before uploading either architecture
+        run: |
+          cd "$RUNNER_TEMP"
+          out/*.AppImage --appimage-extract >/dev/null
+          python3 -I "$RUNNER_TEMP/privacy.py" package "$RUNNER_TEMP/squashfs-root/usr/bin"
+
+      # The runner has no FUSE mount for an unprivileged user, so the image unpacks itself first; a desktop mounts it.
+      - name: Smoke test (the app starts and keeps running)
+        run: |
+          export AGENTFACTORY_DATA_DIR="$RUNNER_TEMP/data"
+          xvfb-run -a "$RUNNER_TEMP"/out/*.AppImage --appimage-extract-and-run > "$RUNNER_TEMP/app.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null && pgrep -f usr/bin/AgentFactory >/dev/null; then
+            echo "running after 20 s"; pkill -f usr/bin/AgentFactory || true; kill "$pid" 2>/dev/null || true
+          else
+            cat "$RUNNER_TEMP/app.log"; exit 1
+          fi
+
+      - name: Keep as a workflow artifact
+        if: env.TAG == ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: appimage-${{ matrix.rid }}
+          path: ${{ runner.temp }}/out/*.AppImage
+          retention-days: 7
+
+      - name: Attach to the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/out/*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
