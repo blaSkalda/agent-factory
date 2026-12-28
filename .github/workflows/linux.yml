@@ -86,8 +86,8 @@ jobs:
 
       - name: Inspect application payload before uploading either architecture
         run: |
-          cd "$RUNNER_TEMP"
-          out/*.AppImage --appimage-extract >/dev/null
+          # Unpacked beside the checkout; the check itself runs in the repository (it asks git).
+          (cd "$RUNNER_TEMP" && out/*.AppImage --appimage-extract >/dev/null)
           python3 -I "$RUNNER_TEMP/privacy.py" package "$RUNNER_TEMP/squashfs-root/usr/bin"
 
       # The runner has no FUSE mount for an unprivileged user, so the image unpacks itself first; a desktop mounts it.
