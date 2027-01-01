@@ -69,7 +69,7 @@ public static class PathRepair
     private static string? LoginShellPath()
     {
         var shell = Environment.GetEnvironmentVariable("SHELL");
-        if (string.IsNullOrEmpty(shell) || !shell.StartsWith('/') || !File.Exists(shell)) shell = "/bin/zsh";
+        if (string.IsNullOrEmpty(shell) || !shell.StartsWith('/') || !File.Exists(shell)) shell = OperatingSystem.IsMacOS() ? "/bin/zsh" : "/bin/bash";
         var start = new System.Diagnostics.ProcessStartInfo(shell)
         {
             RedirectStandardOutput = true,
@@ -99,10 +99,11 @@ public static class PathRepair
         }
     }
 
-    /// <summary>Applies <see cref="Merge"/> (Windows) or <see cref="MergeUnix"/> (macOS) to this process; children started afterwards inherit it.</summary>
+    /// <summary>Applies <see cref="Merge"/> (Windows) or <see cref="MergeUnix"/> (macOS, Linux) to this process; children started afterwards inherit it.</summary>
     public static void ApplyToThisProcess()
     {
-        if (OperatingSystem.IsMacOS())
+        // Linux too: an app started from the desktop menu gets the session's PATH, without what .bashrc adds (nvm, ~/.local/bin).
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
         {
             var merged = MergeUnix(Environment.GetEnvironmentVariable("PATH"), LoginShellPath(),
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));

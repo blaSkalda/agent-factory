@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Agent Factory
+Comment=Splits a task into a graph of plans and runs it with your AI coding tools
+Comment[cs]=Rozdělí úkol na graf plánů a spustí ho tvými AI nástroji
+Exec=AgentFactory
+Icon=agent-factory
+Categories=Development;
+Terminal=false
+StartupWMClass=AgentFactory
+X-AppImage-Version=@VERSION@

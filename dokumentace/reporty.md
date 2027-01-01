@@ -13,6 +13,18 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   v pořádku. Pak („Oprav i poznámky starých vydání v privátním repu“): rozbité byly v0.0.39–v0.0.45 (ze 42 vydání),
   přepsané přes `gh release edit --notes-file`, čteno zpět. ✅
 
+## 2026-12-28 — AppImage pro Linux
+
+- Majitel: „zjistil jsem ze nemame image pro linux“; vybral AppImage pro x64 i arm64. Přidáno `installer/linux/`
+  (`build.sh`, `AppRun`, `agent-factory.desktop`) a workflow `linux.yml` podle macOS (kontrola soukromí historie
+  i obsahu, start aplikace pod Xvfb, přiložení k vydání). V aplikaci: PATH z přihlašovacího shellu i na Linuxu, text
+  u aktualizací.
+- Lokálně ve WSL Ubuntu 22.04 skutečným `build.sh` (publish pro `linux-x64` z Windows, WSL nemá SDK): 58 MB; přes FUSE
+  běžela po 25 s, s `--appimage-extract-and-run` po 15 s, 171 MB RSS. Holé WSL nemá `libICE`/`libSM` (pro test z apt),
+  bez nich aplikace spadne při startu. Kontrola soukromí nad sestavením prošla, 394/394 testů.
+- Na GitHubu (PR č. 3) se sestavily obě architektury (x64 57 MB, arm64 54 MB) a aplikace v obou běžela po 20 s pod
+  Xvfb. Vydáno v 0.0.48 (2027-01-01).
+
 ## 2026-12-14 — markdown jde zkopírovat celý
 
 - Majitel na odpovědi porady: „Tady se nedá kopírovat celý output“. Výběr myší končil na hranici odstavce. `MarkdownView`

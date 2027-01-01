@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point of the AppImage: the runtime mounts the image and runs this with APPDIR set.
+here="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+exec "$here/usr/bin/AgentFactory" "$@"
