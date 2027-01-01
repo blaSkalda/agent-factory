@@ -21,7 +21,9 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
   u aktualizací.
 - Lokálně ve WSL Ubuntu 22.04 skutečným `build.sh` (publish pro `linux-x64` z Windows, WSL nemá SDK): 58 MB; přes FUSE
   běžela po 25 s, s `--appimage-extract-and-run` po 15 s, 171 MB RSS. Holé WSL nemá `libICE`/`libSM` (pro test z apt),
-  bez nich aplikace spadne při startu. Kontrola soukromí nad sestavením prošla, 394/394 testů. arm64 jen v CI.
+  bez nich aplikace spadne při startu. Kontrola soukromí nad sestavením prošla, 394/394 testů.
+- Na GitHubu (PR č. 3) se sestavily obě architektury (x64 57 MB, arm64 54 MB) a aplikace v obou běžela po 20 s pod
+  Xvfb. Vydáno v 0.0.48 (2027-01-01).
 
 ## 2026-12-14 — markdown jde zkopírovat celý
 
