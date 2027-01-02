@@ -158,6 +158,20 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasWorktree}" Margin="14,0,14,12" Classes="callout ok">
+                            <StackPanel Spacing="8">
+                                <SelectableTextBlock Text="{Binding WorktreeText}" TextWrapping="Wrap" />
+                                <WrapPanel>
+                                    <Button Classes="accent" Command="{Binding AdoptWorktreeCommand}" Margin="0,0,6,4"
+                                            ToolTip.Tip="Zapíše změny z worktree do hlavní složky repozitáře jako necommitnuté změny. Worktree zůstane.">
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowDownload" FontSize="16" /><TextBlock Text="Převzít změny" VerticalAlignment="Center" /></StackPanel>
+                                    </Button>
+                                    <Button Classes="ghost" Command="{Binding OpenWorktreeCommand}" Content="Otevřít složku" Margin="0,0,6,4" />
+                                    <Button Classes="ghost danger" Command="{Binding RemoveWorktreeCommand}" Content="Smazat worktree" Margin="0,0,0,4"
+                                            ToolTip.Tip="Smaže worktree i jeho větev se vším, co není převzaté." />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasResumeOffer}" Margin="14,0,14,12" Classes="callout warn">
                             <StackPanel Spacing="8">
                                 <SelectableTextBlock Text="{Binding ResumeOfferText}" TextWrapping="Wrap" />
@@ -177,15 +191,18 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,14,16,6">
                             <StackPanel>
                                 <TextBlock Classes="section" Text="Úloha" Margin="0,0,0,6" />
-                                <!-- Task switcher: several tasks side by side, one runs at a time. -->
-                                <Grid ColumnDefinitions="*,6,Auto,4,Auto" Margin="0,0,0,4" IsEnabled="{Binding IsIdle}">
+                                <!-- Task switcher: several tasks side by side; a busy one goes on while another is on screen. -->
+                                <Grid ColumnDefinitions="*,6,Auto,4,Auto" Margin="0,0,0,4">
                                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTaskItem}"
-                                              ToolTip.Tip="Rozpracované úlohy. Každá má svůj repozitář, zadání a flow; historie běhů je v záložce Historie.">
+                                              ToolTip.Tip="Rozpracované úlohy. Každá má svůj repozitář, zadání a flow; historie běhů je v záložce Historie. Přepnout jde i za běhu: běžící úloha pokračuje na pozadí a u jména je vidět, co dělá.">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:TaskItem">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                    <TextBlock Text="{Binding Subtitle}" Opacity="0.6" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Subtitle}" Opacity="0.6" VerticalAlignment="Center" />
+                                                    <Border Classes="pill ok" Classes.warn="{Binding NeedsUser}" IsVisible="{Binding HasActivity}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Activity}" FontSize="11" />
+                                                    </Border>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
@@ -280,6 +297,11 @@
                                     <CheckBox IsChecked="{Binding Stepwise}" IsEnabled="{Binding IsIdle}" Content="Postupně (mlha války)" />
                                     <ic:SymbolIcon Classes="info" Symbol="Info" VerticalAlignment="Center"
                                                    ToolTip.Tip="Plánovač navrhne ideální cestu: podrobně jen první kroky, další jako náčrt. Nic se neopakuje. Po každé vrstvě kroků porovná, co uzly udělaly, s jejich očekávaným výsledkem: když jde vše podle plánu, rozepíše další kroky a flow jede samo dál; když ne, zastaví se a další kroky vytvoříš s plánovačem v chatu. Platí pro návrh i běh." />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                                    <CheckBox IsChecked="{Binding UseWorktree}" IsEnabled="{Binding IsIdle}" Content="Běžet ve worktree" />
+                                    <ic:SymbolIcon Classes="info" Symbol="Info" VerticalAlignment="Center"
+                                                   ToolTip.Tip="Běh dostane vlastní git worktree (složka .agent-factory/worktrees v repozitáři) na vlastní větvi z posledního commitu. Ve stejném repozitáři pak může zároveň běžet víc úloh a hlavní složka zůstane, jak je. Necommitnuté změny hlavní složky ve worktree nejsou a nejsou v něm ani soubory, které git ignoruje (node_modules, .env, sestavení). Po doběhnutí změny převezmeš do hlavní složky tlačítkem Převzít změny; nic se necommituje. Vypnuto: běh upravuje přímo složku repozitáře a jiná úloha v ní zároveň běžet nemůže." />
                                 </StackPanel>
 
                                 <!-- Step by step: the check found a deviation; the run waits for the user (2026-12-10). -->
@@ -1084,6 +1106,7 @@
                                                         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsNotRenaming}">
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14.5" />
                                                             <Border Classes="pill ok" IsVisible="{Binding IsCurrent}"><TextBlock Text="otevřená" FontSize="11" /></Border>
+                                                            <Border Classes="pill ok" Classes.warn="{Binding Item.NeedsUser}" IsVisible="{Binding Item.HasActivity}"><TextBlock Text="{Binding Item.Activity}" FontSize="11" /></Border>
                                                         </StackPanel>
                                                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsRenaming}">
                                                             <TextBox Text="{Binding RenameText}" MinWidth="320" />

@@ -80,7 +80,8 @@ public sealed partial class MainViewModel
     /// <summary>The line-up: every connected tool that can plan, with the user's choice of asking it, model and effort.</summary>
     public ObservableCollection<ConsultChoice> ConsultChoices { get; } = [];
 
-    private readonly Dictionary<string, ConsultChoiceSetting> _consultSaved = [];
+    /// <summary>Shared by every workspace (<see cref="FactoryShell.ConsultSaved"/>): the choice is the user's, not a task's.</summary>
+    private readonly Dictionary<string, ConsultChoiceSetting> _consultSaved;
 
     /// <summary>
     /// Keeps <see cref="ConsultChoices"/> in step with the connected tools: a tool that connected gets a row (its saved
@@ -125,7 +126,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>What settings.json keeps: the rows on screen and the saved choices of tools not connected now.</summary>
-    private List<ConsultChoiceSetting> SavedConsultChoices()
+    internal List<ConsultChoiceSetting> SavedConsultChoices()
     {
         foreach (var row in ConsultChoices) _consultSaved[row.Plugin.Info.Id] = row.ToSetting();
         return [.. _consultSaved.Values.OrderBy(c => c.PluginId, StringComparer.Ordinal)];
@@ -163,7 +164,7 @@ public sealed partial class MainViewModel
         }
 
         var question = ConsultQuestion.Trim();
-        var (repo, task, diff, gateQuestion) = (RepoPath.Trim(), TaskText, DiffText, ApprovalQuestion);
+        var (repo, task, diff, gateQuestion) = (WorkPath, TaskText, DiffText, ApprovalQuestion);
         var earlier = ConsultRounds.Select(r => r.ToRound()).ToList();
         var members = advisers.Select(c =>
         {

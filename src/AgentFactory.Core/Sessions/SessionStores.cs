@@ -25,6 +25,8 @@ public sealed record FactoryTask
     public List<RefineTurn> Refinements { get; init; } = [];
     /// <summary>Run the flow step by step: ideal path, no retry, re-planned after every layer (2026-12-10).</summary>
     public bool Stepwise { get; init; }
+    /// <summary>Run in a git worktree of its own (<see cref="Git.GitWorktrees"/>), so other tasks can run on the repository meanwhile.</summary>
+    public bool UseWorktree { get; init; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.Now;
     public DateTimeOffset UpdatedAt { get; init; } = DateTimeOffset.Now;
 }
@@ -76,8 +78,13 @@ public sealed record RunRecord
     public List<GeneratedImage> Images { get; init; } = [];
     /// <summary>The run this one continued ("Pokračovat od stavu"); null for a fresh run.</summary>
     public string? ResumedFromRunId { get; init; }
+    /// <summary>The git worktree the run worked in; null = the repository folder itself.</summary>
+    public Git.RunWorktree? Worktree { get; init; }
 
     public FlowPlan Plan => new(FlowSummary, Flow);
+    /// <summary>Where the run's files, handoffs and tool sessions live: its worktree, or the repository.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string WorkPath => Worktree?.Path ?? RepoPath;
     public Git.GitBaseline? Baseline => BaselineTreeIsh is null ? null : new(BaselineTreeIsh, BaselineUntracked.ToHashSet());
 }
 
@@ -326,7 +333,7 @@ public sealed class RunStore(string folder)
 public static class RunDiffs
 {
     public static bool NeedsRecovery(RunRecord run, string storedDiff) =>
-        run.Status == RunStatus.Interrupted && storedDiff.Length == 0 && run.Baseline is not null && Directory.Exists(run.RepoPath);
+        run.Status == RunStatus.Interrupted && storedDiff.Length == 0 && run.Baseline is not null && Directory.Exists(run.WorkPath);
 
     /// <summary>The stored diff, or one taken by <paramref name="diffSince"/> and written to the store; null on a failure.</summary>
     public static async Task<string> ReadOrRecoverAsync(RunStore store, RunRecord run, Func<Git.GitBaseline, Task<string>> diffSince)

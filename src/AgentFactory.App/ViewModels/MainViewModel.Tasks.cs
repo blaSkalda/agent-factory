@@ -85,9 +85,8 @@ public sealed partial class MainViewModel
     private void OpenTask(TaskOverviewRow? row)
     {
         if (row is null) return;
-        if (!IsIdle) { StatusText = "Úlohu jde přepnout, až doběhne flow nebo návrh."; return; }
+        SelectedTabIndex = 0; // before the switch: the page goes with the user into the task's workspace
         SelectedTaskItem = row.Item;
-        SelectedTabIndex = 0;
     }
 
     [RelayCommand]
@@ -132,6 +131,11 @@ public sealed partial class MainViewModel
     private async Task DeleteAsync(TaskItem item)
     {
         if (!IsIdle) { StatusText = "Úlohu jde smazat, až doběhne flow nebo návrh."; return; }
+        if (_shell.WorkspaceFor(item) is { } holder && holder != this)
+        {
+            StatusText = $"Úloha „{item.Name}“ je otevřená vedle ({(item.Activity.Length > 0 ? item.Activity : "má výsledek běhu")}); smazat ji jde, až tam skončí.";
+            return;
+        }
         var runs = _runStore.List(item.Id);
         var message = $"Smazat úlohu „{item.Name}“"
                       + (runs.Count > 0 ? $" a {runs.Count} záznamů jejích běhů" : "")

@@ -42,6 +42,11 @@ public sealed partial class TaskItem(FactoryTask task) : ObservableObject
     public string Id => Task.Id;
     public string Name => string.IsNullOrWhiteSpace(Task.Name) ? "Bez názvu" : Task.Name;
     public string Subtitle => string.IsNullOrWhiteSpace(Task.RepoPath) ? "bez repozitáře" : Path.GetFileName(Task.RepoPath.TrimEnd('\\', '/'));
+
+    /// <summary>What the task is doing right now ("běží", "čeká na tebe", "doběhlo"); empty while nothing happens.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasActivity), nameof(NeedsUser))] private string _activity = "";
+    public bool HasActivity => Activity.Length > 0;
+    public bool NeedsUser => Activity == "čeká na tebe";
 }
 
 public sealed class RunItem(RunRecord record)
@@ -256,7 +261,7 @@ public sealed partial class HistoryViewModel(RunStore runs, IHistoryHost host) :
     {
         if (node is not { CanContinue: true } || SelectedRun is not { } item) return;
         var record = node.Record;
-        host.ShowStatus(host.EnterSession(record.PluginId, record.SessionId!, record.Model, item.Record.RepoPath)
+        host.ShowStatus(host.EnterSession(record.PluginId, record.SessionId!, record.Model, item.Record.WorkPath)
                         ?? $"Session „{record.Title}“ je otevřená v terminálu.");
     }
 
@@ -301,7 +306,7 @@ public sealed partial class HistoryViewModel(RunStore runs, IHistoryHost host) :
         {
             using var tools = await host.UseToolsAsync(CancellationToken.None);
             var agent = host.CreateFollowUpAgent(node.Record.PluginId);
-            var result = await Task.Run(() => NodeFollowUp.RunAsync(agent, node.Record, run.RepoPath, message, Log, CancellationToken.None));
+            var result = await Task.Run(() => NodeFollowUp.RunAsync(agent, node.Record, run.WorkPath, message, Log, CancellationToken.None));
             success = result.Success;
             summary = result.Success ? Short(result.FinalText) : result.Error ?? "neznámá chyba";
             if (result.SessionId is { } id && id != node.Record.SessionId) node.Record = node.Record with { SessionId = id };
@@ -354,15 +359,15 @@ public sealed partial class HistoryViewModel(RunStore runs, IHistoryHost host) :
     private async Task RecoverDiffAsync(RunRecord run)
     {
         if (host.GitExecutable is not { } git) return;
-        var diff = await Task.Run(() => RunDiffs.ReadOrRecoverAsync(Store, run, b => new GitWorkspace(host.Runner, git, run.RepoPath).DiffSinceAsync(b, CancellationToken.None)));
+        var diff = await Task.Run(() => RunDiffs.ReadOrRecoverAsync(Store, run, b => new GitWorkspace(host.Runner, git, run.WorkPath).DiffSinceAsync(b, CancellationToken.None)));
         if (SelectedRun?.Record.Id == run.Id) DiffText = diff;
     }
 
     /// <summary>The repository against the run's own baseline, so the diff shows the run and its follow-ups together.</summary>
     private async Task<string?> DiffAsync(RunRecord run)
     {
-        if (run.Baseline is not { } baseline || host.GitExecutable is not { } git || !Directory.Exists(run.RepoPath)) return null;
-        try { return await new GitWorkspace(host.Runner, git, run.RepoPath).DiffSinceAsync(baseline, CancellationToken.None); }
+        if (run.Baseline is not { } baseline || host.GitExecutable is not { } git || !Directory.Exists(run.WorkPath)) return null;
+        try { return await new GitWorkspace(host.Runner, git, run.WorkPath).DiffSinceAsync(baseline, CancellationToken.None); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException) { return null; }
     }
 

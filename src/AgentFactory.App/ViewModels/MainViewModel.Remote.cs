@@ -37,9 +37,9 @@ public sealed partial class MainViewModel : IRemoteHost
         {
             var node = Nodes.FirstOrDefault(n => n.Id == nodeId);
             // An approval decides on the reports of the nodes it waits for, then its own (as in the inspector).
-            if (node is null) return (RepoPath, (List<string>?)null);
+            if (node is null) return (WorkPath, (List<string>?)null);
             List<string> shown = node.Kind == StepKind.Approval ? [.. node.DependsOn, node.Id] : [node.Id];
-            return (RepoPath, shown);
+            return (WorkPath, shown);
         });
         if (ids is null) return null;
         if (!Directory.Exists(repo)) return "";

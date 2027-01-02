@@ -3,6 +3,24 @@
 Recenze, audity a měření: co se zjistilo, verdikt po bodech, co z toho plyne.
 Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem.
 
+## 2027-01-01 — víc úloh zároveň a worktree pro běh
+
+Měřeno na větvi `feat/worktrees-parallel-tasks`, nevydáno.
+
+- **Testy:** 401 prošlo (7 nových nad skutečným gitem: vytvoření worktree z HEAD; převzetí úprav, nových, smazaných,
+  binárních a CRLF souborů i commitu agenta bez dotčení indexů; nic k převzetí; konflikt přes 3-way nechá značky;
+  smazání složky i větve; cizí záznam odmítnut; repozitář bez commitu odmítnut). Sestavení 0 varování.
+- **Přepínání úloh, headless (15 kontrol, všechny prošly):** úloha A „běží“ → Nová úloha se otevře vedle, okno ukazuje
+  ji, A si drží svou; přepnutí zpět na A vrátí její pracovní plochu a nečinná B se uloží a zahodí; čekající schválení
+  A je vidět v přepínači („čeká na tebe“) a ve stavovém řádku B; přepnutí v klidu načte úlohu na místě jako dřív.
+  Nalezená a opravená chyba: přepnutí v klidu hledalo držitele úlohy až po změně výběru, takže našlo samo sebe.
+- **Naostro, scratch repozitář, Claude Code (haiku):** dvě úlohy spuštěné 3 s po sobě běžely zároveň, každá ve svém
+  worktree; `a.txt` jen v prvním, `b.txt` jen v druhém, hlavní složka beze změny; Převzít změny přineslo `b.txt` jako
+  necommitnutou změnu, Smazat worktree odstranilo složku i větev; po přepnutí na A její výsledek a diff. Uzel stál
+  123 k tokenů (ekvivalent 0,01 USD).
+- **Neověřeno:** běh s více uzly a schválením ve worktree, pokračování přerušeného běhu ve worktree, převzetí
+  s konfliktem z aplikace (jen testem jádra), vzdálené ovládání při dvou běžících úlohách, skutečné okno (jen headless).
+
 ## 2026-12-14 — rozbitá čeština v poznámkách k vydání
 
 - Na pokyn majitele („Ano, oprav“): poznámky vydání v0.0.41–v0.0.45 v soukromém repozitáři měly místo češtiny

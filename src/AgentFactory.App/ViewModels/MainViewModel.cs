@@ -11,6 +11,7 @@ using AgentFactory.Core.Git;
 using AgentFactory.Core.Images;
 using AgentFactory.Core.Plugins;
 using AgentFactory.Core.Processes;
+using AgentFactory.Core.Security;
 using AgentFactory.Core.Sessions;
 using AgentFactory.Core.Updates;
 using Avalonia.Media;
@@ -57,27 +58,22 @@ public sealed record EventRow(string Time, string Label, IBrush Badge, AgentEven
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistoryHost, IDisposable
 {
-    /// <summary>
-    /// The client for the image APIs and key probes. No redirects: .NET drops Authorization on a cross-host
-    /// redirect but not a custom header like x-goog-api-key (audit GEM-17); no API used here redirects.
-    /// </summary>
-    private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(3) };
     private static readonly IBrush OrchestratorBadge = new SolidColorBrush(Color.Parse("#8A8F98"));
+    /// <summary>What the whole app shares: plugins, model lists, stores, limits, updates, the task list.</summary>
+    private readonly FactoryShell _shell;
     private readonly StringBuilder _runLog = new();
-    private readonly ProcessRunner _runner = new();
-    /// <summary>Separate runner for CLI self-updates so closing the window does not corrupt a running npm/agy install.</summary>
-    private readonly ProcessRunner _updateRunner = new();
-    private readonly string? _git = ExecutableLocator.Find("git");
-    private readonly Dictionary<string, Task<IReadOnlyList<ModelOption>>> _modelCache = [];
+    private readonly ProcessRunner _runner;
+    private readonly string? _git;
+    private readonly Dictionary<string, Task<IReadOnlyList<ModelOption>>> _modelCache;
     private TaskCompletionSource<GateDecision>? _gate;
     /// <summary>One approval on screen at a time: parallel approval nodes are asked one after another.</summary>
     private readonly SemaphoreSlim _gateTurn = new(1, 1);
     private string? _preferredDefaultModel;
-    private readonly TaskStore _taskStore = new(Path.Combine(AppSettings.Folder, "tasks"));
-    private readonly RunStore _runStore = new(Path.Combine(AppSettings.Folder, "runs"));
+    private readonly TaskStore _taskStore;
+    private readonly RunStore _runStore;
     private readonly Dictionary<string, StepState> _runStates = [];
     /// <summary>Tool sessions the user opened in a terminal; the factory does not drive them meanwhile.</summary>
-    private readonly OpenSessions _openSessions = new();
+    private readonly OpenSessions _openSessions;
     private FactoryTask _currentTask = new();
     private bool _switchingTask;
     /// <summary>The past run the next "Spustit flow" continues ("Pokračovat od stavu" in Historie); null = a fresh run.</summary>
@@ -94,6 +90,10 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         public FlowPlan Plan { get; set; } = plan;
         public DateTimeOffset StartedAt { get; } = startedAt;
         public string? ResumedFrom { get; set; }
+        /// <summary>The repository the task names, and the run's worktree in it (null = the run edits the repository itself).</summary>
+        public required string Repo { get; init; }
+        public RunWorktree? Worktree { get; init; }
+        public string WorkPath => Worktree?.Path ?? Repo;
         public RunProgress? Progress { get; set; }
         /// <summary>The diff after the newest finished node; checkpoints save it (an interrupted run keeps its work).</summary>
         public string Diff { get; set; } = "";
@@ -106,49 +106,26 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResumeOffer))] private string _resumeOfferText = "";
     public bool HasResumeOffer => ResumeOfferText.Length > 0;
 
-    /// <summary>Set by the window once it exists.</summary>
-    public IUiServices? Ui { get; set; }
+    /// <summary>The window's folder pickers and dialogs.</summary>
+    public IUiServices? Ui => _shell.Ui;
 
     /// <summary>Průběh by session: log, images and the live browser of one node.</summary>
     public RunSessionsViewModel RunSessions { get; }
 
-    public MainViewModel()
+    /// <summary>The workspace of one task; <paramref name="shell"/> holds what all workspaces share.</summary>
+    public MainViewModel(FactoryShell shell, TaskItem item)
     {
+        _shell = shell;
+        (_runner, _git, _modelCache) = (shell.Runner, shell.Git, shell.ModelCache);
+        (_taskStore, _runStore, _openSessions, _consultSaved) = (shell.TaskStore, shell.RunStore, shell.OpenSessions, shell.ConsultSaved);
+        (Plugins, Tasks, Limits, Updates, Remote) = (shell.Plugins, shell.Tasks, shell.Limits, shell.Updates, shell.Remote);
         RunSessions = new RunSessionsViewModel(Events, GeneratedImages);
-        _openSessions.Closed += id => Dispatcher.UIThread.Post(() =>
-            StatusText = $"Terminál se session {id} je zavřený; továrna s ní zase může pracovat.");
-        var context = PluginContext.Create(_runner, Http, SecretStore.Get, _updateRunner);
-        var s = AppSettings.Load();
-        foreach (var choice in s.ConsultChoices) _consultSaved[choice.PluginId] = choice;
-        foreach (var plugin in PluginCatalog.Create(context))
-        {
-            var card = new PluginViewModel(plugin, _runner, OnPluginStatusChanged, !s.DisabledPlugins.Contains(plugin.Info.Id))
-            {
-                Confirm = (title, question) => Ui?.ConfirmAsync(title, question, "Ano") ?? Task.FromResult(false),
-            };
-            card.EnabledChanged += OnPluginEnabledChanged;
-            Plugins.Add(card);
-        }
 
         _repoPath = "";
         _taskText = "";
         _flowSummary = "";
         _taskName = "";
-
-        // Tasks: a settings file from before session management becomes the first task.
-        var tasks = _taskStore.List().ToList();
-        if (tasks.Count == 0)
-        {
-            var name = string.IsNullOrWhiteSpace(s.RepoPath) ? "Úloha 1" : Path.GetFileName(s.RepoPath.TrimEnd('\\', '/'));
-            tasks.Add(TrySave(new FactoryTask
-            {
-                Name = string.IsNullOrWhiteSpace(name) ? "Úloha 1" : name,
-                RepoPath = s.RepoPath, TaskText = s.TaskText, DefaultToolId = s.DefaultToolId, DefaultModel = s.DefaultModel,
-                FlowSummary = s.FlowSummary, Flow = s.Flow,
-            }));
-        }
-        foreach (var task in tasks) Tasks.Add(new TaskItem(task));
-        _selectedTaskItem = Tasks.FirstOrDefault(t => t.Id == s.CurrentTaskId) ?? Tasks[0];
+        _selectedTaskItem = item;
 
         DefaultModels.PropertyChanged += (_, e) =>
         {
@@ -157,22 +134,19 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             OnPropertyChanged(nameof(TeamSummary));
         };
         Nodes.CollectionChanged += (_, _) => OnFlowChanged();
-        ApplyTask(_selectedTaskItem.Task);
+        ApplyTask(item.Task);
 
-        InspectorWidth = Math.Clamp(s.InspectorWidth, MinInspectorWidth, 1600);
-        (InspectorFloatLeft, InspectorFloatTop, InspectorFloatWidth, InspectorFloatHeight) =
-            (s.InspectorFloatLeft, s.InspectorFloatTop, s.InspectorFloatWidth, s.InspectorFloatHeight);
-        var agy = Plugins.Select(p => p.Plugin).OfType<AntigravityPlugin>().FirstOrDefault();
-        Limits = new LimitsViewModel(s, agy is null ? null : agy.UsageAsync);
-        Limits.Monitor.Changed += (_, _) => Dispatcher.UIThread.Post(RefreshEstimates);
-        Limits.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(LimitsViewModel.IsEnabled) or nameof(LimitsViewModel.Threshold)) RefreshEstimates();
-        };
+        _shell.PluginStatusChanged += OnPluginStatusChanged;
+        Limits.Monitor.Changed += OnLimitsMoved;
+        Limits.PropertyChanged += OnLimitsSettingChanged;
         LoadSpendHistory();
-        Updates = new UpdatesViewModel(Plugins.Select(p => p.Plugin).ToList(), _runner, s.AutoUpdate, s.LastToolUpdate, () => IsIdle, OnToolsUpdatedAsync);
-        Updates.Tools.IsEnabled = plugin => Plugins.FirstOrDefault(p => p.Plugin == plugin)?.IsEnabled ?? true;
-        Remote = new RemoteViewModel(this, s);
+    }
+
+    private void OnLimitsMoved(string plugin, PlanLimits limits) => Dispatcher.UIThread.Post(RefreshEstimates);
+
+    private void OnLimitsSettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LimitsViewModel.IsEnabled) or nameof(LimitsViewModel.Threshold)) RefreshEstimates();
     }
 
     public UpdatesViewModel Updates { get; }
@@ -184,16 +158,12 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     // ---------------------------------------------------------------- tasks (session management)
 
     /// <summary>The user's tasks; the selected one is what Továrna edits and runs.</summary>
-    public ObservableCollection<TaskItem> Tasks { get; } = [];
+    public ObservableCollection<TaskItem> Tasks { get; }
 
     [ObservableProperty] private TaskItem _selectedTaskItem;
     [ObservableProperty] private string _taskName;
 
-    private FactoryTask TrySave(FactoryTask task)
-    {
-        try { return _taskStore.Save(task); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return task; }
-    }
+    private FactoryTask TrySave(FactoryTask task) => _shell.TrySave(task);
 
     /// <summary>Loads a task into the editor (repository, task text, default tool and model, graph).</summary>
     private void ApplyTask(FactoryTask task)
@@ -206,6 +176,7 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             _currentTask = task;
             TaskName = task.Name;
             RepoPath = task.RepoPath;
+            UseWorktree = task.UseWorktree;
             TaskText = task.TaskText;
             _preferredDefaultModel = string.IsNullOrWhiteSpace(task.DefaultModel) ? null : task.DefaultModel;
             var tool = Plugins.FirstOrDefault(p => p.Info.Id == task.DefaultToolId && p.Info.Can(Capability.Plan))
@@ -274,9 +245,115 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* no readable history: no follow-up button */ }
         }
+        // The task's newest run whose worktree still exists: its changes are only there until the user takes them over.
+        _worktreeRun = null;
+        if (!IsRunning)
+        {
+            try
+            {
+                _worktreeRun = _runStore.List(_currentTask.Id).OrderByDescending(r => r.StartedAt)
+                    .FirstOrDefault(r => r.Worktree is { } w && SamePath(r.RepoPath, RepoPath) && GitWorktrees.Exists(w));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* no readable history: no worktree panel */ }
+        }
+        WorktreeText = _worktreeRun is { Worktree: { } tree } treeRun
+            ? $"Běh z {treeRun.StartedAt.LocalDateTime:d. M. HH:mm} pracoval ve vlastním worktree (větev {tree.Branch}). Jeho změny jsou jen tam, dokud je nepřevezmeš do hlavní složky repozitáře; nic se necommituje."
+            : "";
+
         FollowUpSourceText = _followUpSource is { } source
             ? $"Navrhne nový flow (nová úloha) podle výsledků běhu z {source.StartedAt.LocalDateTime:d. M. HH:mm}: výchozí nástroj dostane předávky uzlů, tvoje schválení a poznámky a původní zadání. Předávky se uloží do .agent-factory/previous, aby je nové uzly mohly číst."
             : "";
+    }
+
+    // ---------------------------------------------------------------- the run's worktree
+
+    /// <summary>
+    /// Run the flow in a git worktree of its own (<see cref="GitWorktrees"/>), so other tasks can run on the same
+    /// repository meanwhile; saved with the task. Off = the run edits the repository folder, which then belongs to it.
+    /// </summary>
+    [ObservableProperty] private bool _useWorktree;
+
+    private RunRecord? _worktreeRun;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasWorktree))] private string _worktreeText = "";
+    public bool HasWorktree => WorktreeText.Length > 0;
+
+    /// <summary>
+    /// Handoffs a follow-up task reads from <c>.agent-factory/previous</c> (<see cref="FollowUpFlow"/>) are in no commit,
+    /// so a new worktree would not have them.
+    /// </summary>
+    private static void CopyPreviousHandoffs(string repo, string worktree)
+    {
+        try
+        {
+            var source = new DirectoryInfo(Path.Combine(repo, RepoPaths.WorkDir, "previous"));
+            if (!source.Exists || LinkGuard.IsLink(source.FullName)) return;
+            foreach (var file in source.EnumerateFiles("*.md", SearchOption.AllDirectories))
+            {
+                if (LinkGuard.IsLink(file.FullName)) continue;
+                var target = Path.Combine(worktree, RepoPaths.WorkDir, "previous", Path.GetRelativePath(source.FullName, file.FullName));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                file.CopyTo(target, overwrite: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the nodes then say what they could not read */ }
+    }
+
+    /// <summary>The worktree's changes into the repository folder as uncommitted changes (<see cref="GitWorktrees.AdoptAsync"/>).</summary>
+    [RelayCommand]
+    private async Task AdoptWorktreeAsync()
+    {
+        if (_worktreeRun is not { Worktree: { } tree } run || _git is not { } git || Ui is null) return;
+        if (_shell.RunningIn(run.RepoPath, this) is { } other)
+        {
+            StatusText = $"V hlavní složce repozitáře právě běží úloha „{other.SelectedTaskItem.Name}“; změny převezmi, až doběhne.";
+            return;
+        }
+        if (!await Ui.ConfirmAsync("Převzít změny z worktree",
+                $"Změny běhu z {run.StartedAt.LocalDateTime:d. M. HH:mm} se zapíšou do {run.RepoPath} jako necommitnuté změny. Nic se necommituje a worktree zůstane, dokud ho nesmažeš. Převzít?",
+                "Ano, převzít")) return;
+        try
+        {
+            var result = await Task.Run(() => new GitWorktrees(_runner, git, run.RepoPath).AdoptAsync(tree, CancellationToken.None));
+            var files = $"{result.Files} {Czech.Plural(result.Files, "soubor", "soubory", "souborů")}";
+            StatusText = result switch
+            {
+                { Files: 0 } => "Ve worktree nejsou žádné změny k převzetí.",
+                { Applied: true, Conflicts: false } => $"Převzato: {files} je v {run.RepoPath} jako necommitnuté změny. Zkontroluj je a commitni; worktree pak můžeš smazat.",
+                { Applied: true } => $"Převzato s konflikty ({files}): hlavní složka se mezitím změnila. V souborech jsou značky konfliktu (<<<<<<<), vyřeš je; co se sloučilo, je ve stage. {result.Detail}",
+                _ => $"Změny nejde převzít a v hlavní složce se nic nezměnilo: {result.Detail}",
+            };
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            StatusText = $"Změny nejde převzít: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenWorktree()
+    {
+        if (_worktreeRun is { Worktree: { } tree } && Directory.Exists(tree.Path)) OpenFolder(tree.Path);
+    }
+
+    /// <summary>Removes the worktree and its branch, with everything in it that was not taken over.</summary>
+    [RelayCommand]
+    private async Task RemoveWorktreeAsync()
+    {
+        if (_worktreeRun is not { Worktree: { } tree } run || _git is not { } git || Ui is null) return;
+        if (!await Ui.ConfirmAsync("Smazat worktree",
+                $"Smazat worktree běhu z {run.StartedAt.LocalDateTime:d. M. HH:mm} ({tree.Path}) a větev {tree.Branch}? Co z něj není převzaté do hlavní složky, se ztratí, a sessions nástrojů z toho běhu už nepůjde pokračovat. Nejde vrátit.",
+                "Ano, smazat")) return;
+        try
+        {
+            await Task.Run(() => new GitWorktrees(_runner, git, run.RepoPath).RemoveAsync(tree, CancellationToken.None));
+            if (_workFolder is { } shown && SamePath(shown, tree.Path)) _workFolder = null;
+            StatusText = "Worktree je smazaný.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            StatusText = $"Worktree nejde smazat: {ex.Message}";
+        }
+        RefreshResumeOffer();
     }
 
     private RunRecord? _followUpSource;
@@ -345,20 +422,29 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         BriefTaskText = _briefTaskText,
         Refinements = [.. Refinements.Select(r => r.Turn)],
         Stepwise = Stepwise,
+        UseWorktree = UseWorktree,
         Flow = CurrentPlan().Steps.ToList(),
     };
 
     partial void OnSelectedTaskItemChanged(TaskItem? oldValue, TaskItem newValue)
     {
         if (_switchingTask || newValue is null || oldValue == newValue) return;
-        if (!IsIdle)
+        if (oldValue is not null && !_shell.SwitchInPlace(this, newValue))
         {
-            // Switching mid-run would swap the graph the run is drawing into; come back to the running task.
-            Dispatcher.UIThread.Post(() => { _switchingTask = true; SelectedTaskItem = oldValue!; _switchingTask = false; });
-            StatusText = "Mezi úlohami jde přepnout, až doběhne flow nebo návrh.";
+            // This workspace is busy (or the task is open in another one): it keeps its own task, and the shell shows
+            // the picked one in its own workspace.
+            _switchingTask = true;
+            try { SelectedTaskItem = oldValue; }
+            finally { _switchingTask = false; }
+            // The switcher has already taken the new value; tell it again once its own change is through.
+            Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(SelectedTaskItem)));
             return;
         }
-        if (oldValue is not null) oldValue.Task = TrySave(CaptureTask());
+        if (oldValue is not null)
+        {
+            oldValue.Task = TrySave(CaptureTask());
+            oldValue.Activity = "";
+        }
         ApplyTask(newValue.Task);
         StatusText = $"Úloha „{newValue.Name}“.";
         if (Nodes.Count == 0 && DefaultTool is { IsReady: true }) _ = UseBasicFlowAsync();
@@ -371,8 +457,8 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         _currentTask = _currentTask with { Name = value.Trim() };
     }
 
-    /// <summary>A new, empty task next to the others; the current one is saved first.</summary>
-    [RelayCommand(CanExecute = nameof(IsIdle))]
+    /// <summary>A new, empty task next to the others; the current one is saved first (and goes on running, if it runs).</summary>
+    [RelayCommand]
     private void NewTask()
     {
         SelectedTaskItem.Task = TrySave(CaptureTask());
@@ -409,6 +495,11 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     {
         if (!IsIdle) { StatusText = "Do Továrny jde běh otevřít, až doběhne flow nebo návrh."; return; }
         var item = Tasks.FirstOrDefault(t => t.Id == run.TaskId);
+        if (item is not null && _shell.WorkspaceFor(item) is { } holder && holder != this)
+        {
+            StatusText = $"Úloha „{item.Name}“ je otevřená vedle ({item.Activity}); přepni na ni v Továrně.";
+            return;
+        }
         if (item is null)
         {
             item = new TaskItem(TrySave(new FactoryTask { Id = run.TaskId.Length > 0 ? run.TaskId : StoreIdFallback(), Name = run.TaskName }));
@@ -429,6 +520,7 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
                 node.SessionId = record is { SessionDeleted: false } ? record.SessionId : null;
             }
             RefreshRunUsage();
+            _workFolder = run.Worktree is null ? null : run.WorkPath; // after RepoPath: changing that forgets it
             DiffText = _runStore.ReadDiff(run.Id);
             _runImages.Clear();
             var sessions = run.Nodes.Where(n => n.SessionId is not null && !n.SessionDeleted).ToDictionary(n => n.StepId, n => n.SessionId!);
@@ -513,19 +605,25 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText = $"Úlohu nejde smazat: {ex.Message}"; return; }
         var wasCurrent = task == SelectedTaskItem;
         Tasks.Remove(task);
-        if (Tasks.Count == 0) Tasks.Add(new TaskItem(TrySave(new FactoryTask { Name = "Úloha 1", DefaultToolId = DefaultTool?.Info.Id ?? "" })));
         if (wasCurrent)
         {
+            // The next task that is not open in another workspace; a new one when every other task is busy there.
+            var next = Tasks.FirstOrDefault(t => _shell.WorkspaceFor(t) is null);
+            if (next is null)
+            {
+                next = new TaskItem(TrySave(new FactoryTask { Name = "Úloha 1", DefaultToolId = DefaultTool?.Info.Id ?? "" }));
+                Tasks.Insert(0, next);
+            }
             _switchingTask = true;
-            SelectedTaskItem = Tasks[0];
+            SelectedTaskItem = next;
             _switchingTask = false;
-            ApplyTask(Tasks[0].Task);
+            ApplyTask(next.Task);
         }
     }
 
     // ---------------------------------------------------------------- state
 
-    public ObservableCollection<PluginViewModel> Plugins { get; } = [];
+    public ObservableCollection<PluginViewModel> Plugins { get; }
     public IEnumerable<PluginViewModel> Planners => Plugins.Where(p => p.Info.Can(Capability.Plan));
     public ModelPickerViewModel DefaultModels { get; } = new();
     /// <summary>Pluginy → Limity předplatných: wait for a plan window's reset before a tool runs it dry.</summary>
@@ -545,9 +643,9 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     [ObservableProperty] private int _selectedTabIndex;
     [ObservableProperty] private int _rightTabIndex;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand), nameof(NewTaskCommand))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand))]
     private bool _isRunning;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand), nameof(NewTaskCommand))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand))]
     private bool _isPlanning;
 
     partial void OnIsRunningChanged(bool value) => OnIdleChanged();
@@ -555,11 +653,16 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
 
     private void OnIdleChanged()
     {
-        Updates?.IdleChanged();
+        _shell.IdleChanged();
+        UpdateActivity();
         RefreshEstimates(); // the forecast shows only while nothing runs
         RefineFlowCommand.NotifyCanExecuteChanged();
     }
-    partial void OnIsFollowingUpChanged(bool value) => Updates?.IdleChanged();
+    partial void OnIsFollowingUpChanged(bool value)
+    {
+        _shell.IdleChanged();
+        UpdateActivity();
+    }
     [ObservableProperty] private string _statusText = "Připraveno.";
     [ObservableProperty] private string _diffText = "";
 
@@ -574,12 +677,18 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     [ObservableProperty] private string _approvalFeedback = "";
 
     /// <summary>A follow-up on a past node's session is running (Historie): no run, plan or task switch meanwhile.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand), nameof(NewTaskCommand))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SuggestFlowCommand), nameof(UseBasicFlowCommand))]
     private bool _isFollowingUp;
 
     public bool IsIdle => !IsRunning && !IsPlanning && !IsFollowingUp;
     public bool HasSelection => SelectedNode is not null;
     public bool IsAwaitingApproval => PendingApproval is not null;
+
+    partial void OnPendingApprovalChanged(FlowNodeViewModel? value)
+    {
+        UpdateActivity();
+        if (value is not null) _shell.Notify(this, $"Úloha „{SelectedTaskItem.Name}“ čeká na tvoje rozhodnutí: {value.Title}.");
+    }
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "Bound from XAML, which needs an instance property.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2325", Justification = "Bound from XAML, which needs an instance property.")]
     public string AppVersion => MainWindow.AppVersion;
@@ -625,24 +734,12 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         RefreshEstimates();
     }
 
-    private int _probingCount;
-
-    private void OnPluginEnabledChanged(PluginViewModel plugin)
-    {
-        lock (_modelCache) _modelCache.Clear();
-        StatusText = plugin.IsEnabled
-            ? $"{plugin.Name} je zapnutý."
-            : $"{plugin.Name} je vypnutý: uzly s ním při spuštění převezme výchozí nástroj.";
-        SaveSettings();
-    }
-
     private void OnPluginStatusChanged()
     {
-        lock (_modelCache) _modelCache.Clear(); // a fresh sign-in can change the model list (agy lists only when signed in)
         OnPropertyChanged(nameof(TeamWarning));
         SyncConsultChoices(reloadModels: true);
         // One card's "Ověřit" or a finished sign-in: reload the pickers now. A batch probe reloads once at its end instead.
-        if (_probingCount == 0) _ = ReloadModelsAsync();
+        if (_shell.ProbingCount == 0) _ = ReloadOwnModelsAsync();
     }
 
     // ---------------------------------------------------------------- models
@@ -716,33 +813,18 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     // ---------------------------------------------------------------- startup
 
     /// <summary>Checks every plugin at startup and sends the user to Pluginy when the flow cannot run.</summary>
-    public async Task StartupAsync()
-    {
-        try
-        {
-            await ProbeAllAsync();
-            if (Nodes.Count == 0 && DefaultTool is { IsReady: true })
-                await UseBasicFlowAsync();
-            if (TeamWarning.Length > 0)
-            {
-                SelectedTabIndex = 1;
-                StatusText = TeamWarning + " Připoj nástroje v záložce Pluginy.";
-            }
-            _ = Updates.StartAsync(message => StatusText = message);
-        }
-        catch (Exception ex)
-        {
-            StatusText = $"Chyba při startu: {ex.Message}";
-        }
-    }
+    public Task StartupAsync() => _shell.StartupAsync();
 
-    /// <summary>A tool got a new version: re-check it and reload its models once at the end (a new CLI can bring new ones).</summary>
-    private async Task OnToolsUpdatedAsync(IReadOnlyList<IPlugin> changed)
+    /// <summary>After the startup probe: the basic flow for an empty task, and Pluginy when a tool is missing.</summary>
+    internal async Task AfterProbeAsync()
     {
-        _probingCount++;
-        try { await Task.WhenAll(Plugins.Where(p => changed.Contains(p.Plugin)).Select(p => p.ProbeAsync())); }
-        finally { _probingCount--; }
-        await ReloadModelsAsync();
+        if (Nodes.Count == 0 && DefaultTool is { IsReady: true })
+            await UseBasicFlowAsync();
+        if (TeamWarning.Length > 0)
+        {
+            SelectedTabIndex = 1;
+            StatusText = TeamWarning + " Připoj nástroje v záložce Pluginy.";
+        }
     }
 
     /// <summary>
@@ -755,20 +837,12 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         return await Updates.Tools.UseAsync(ct);
     }
 
-    private Task ReloadModelsAsync()
-    {
-        lock (_modelCache) _modelCache.Clear();
-        return Task.WhenAll(Nodes.Select(n => LoadNodeModelsAsync(n, n.Models.Value)).Append(LoadDefaultModelsAsync()));
-    }
+    /// <summary>This workspace's pickers (nodes, default tool) from the shared model lists.</summary>
+    internal Task ReloadOwnModelsAsync() =>
+        Task.WhenAll(Nodes.Select(n => LoadNodeModelsAsync(n, n.Models.Value)).Append(LoadDefaultModelsAsync()));
 
     [RelayCommand]
-    private async Task ProbeAllAsync()
-    {
-        _probingCount++;
-        try { await Task.WhenAll(Plugins.Select(p => p.ProbeAsync())); }
-        finally { _probingCount--; }
-        await ReloadModelsAsync();
-    }
+    private Task ProbeAllAsync() => _shell.ProbeAllAsync();
 
     [RelayCommand] private void ShowPlugins() => SelectedTabIndex = 1;
     [RelayCommand] private void ShowFactory() => SelectedTabIndex = 0;
@@ -1111,6 +1185,19 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
 
         if (_git is null) { StatusText = "Git nebyl nalezen na PATH."; return; }
 
+        // Two runs never edit one folder. A continued run goes on in its own worktree while that still exists; a run
+        // with "Běžet ve worktree" gets a new one below; any other run needs the repository folder for itself.
+        var repoFolder = RepoPath.Trim();
+        var keptWorktree = _resumeRun is { Worktree: { } kept } continued && SamePath(continued.RepoPath, repoFolder) && GitWorktrees.Exists(kept) ? kept : null;
+        var claimed = keptWorktree?.Path ?? (UseWorktree ? null : repoFolder);
+        if (claimed is not null && _shell.RunningIn(claimed, this) is { } other)
+        {
+            StatusText = $"V téhle složce právě běží úloha „{other.SelectedTaskItem.Name}“. Zapni u téhle úlohy „Běžet ve worktree“, nebo počkej, až doběhne.";
+            return;
+        }
+        RunFolder = claimed;
+        _workFolder = keptWorktree?.Path;
+
         // Running from here on: loading the model lists can take a while, and the graph must not be edited,
         // re-planned or updated under it meanwhile.
         IsRunning = true;
@@ -1151,13 +1238,31 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
                 else
                     notes = [.. notes, $"Repozitář se od běhu z {earlier.StartedAt.LocalDateTime:d. M. HH:mm} změnil, flow poběží celý znovu."];
             }
+            if (resume is not null && _resumeRun is { Worktree: not null } && keptWorktree is null)
+            {
+                // The finished nodes' work was in that worktree only.
+                resume = null;
+                notes = [.. notes, "Worktree předchozího běhu už neexistuje, flow poběží celý znovu."];
+            }
             resumedFrom = resume?.FromRunId;
+            var runId = StoreIdFallback();
+            var worktree = keptWorktree;
+            if (worktree is null && UseWorktree)
+            {
+                StatusText = "Vytvářím worktree běhu…";
+                worktree = await Task.Run(() => new GitWorktrees(_runner, git, repoFolder).CreateAsync(runId, runTask.Name, token), token);
+                CopyPreviousHandoffs(repoFolder, worktree.Path);
+                OnEvent(AgentEvent.Now(AgentRole.Orchestrator, AgentEventKind.Info,
+                    $"Běh pracuje ve worktree {worktree.Path} (větev {worktree.Branch}, z commitu {worktree.BaseCommit[..10]}). Necommitnuté změny hlavní složky v něm nejsou."), labels, null);
+            }
+            (RunFolder, _workFolder) = (worktree?.Path ?? repoFolder, worktree?.Path);
+            StatusText = "Běží…";
             // Kept from the first moment and after every node: a run the app does not live to finish stays in Historie
             // as "přerušeno" and can be continued.
-            var active = _activeRun = new ActiveRun(StoreIdFallback(), runTask, plan, startedAt) { ResumedFrom = resumedFrom };
+            var active = _activeRun = new ActiveRun(runId, runTask, plan, startedAt) { ResumedFrom = resumedFrom, Repo = repoFolder, Worktree = worktree };
             var options = new FlowRunOptions
             {
-                RepoPath = RepoPath.Trim(), Task = FlowPlanner.WithBrief(TaskText, Brief), Plan = plan, Resume = resume,
+                RepoPath = active.WorkPath, Task = FlowPlanner.WithBrief(TaskText, Brief), Plan = plan, Resume = resume,
                 Progress = progress => Dispatcher.UIThread.Post(() =>
                 {
                     if (_activeRun != active) return;
@@ -1199,10 +1304,17 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             RunSessions.BrowsersEnded();
             IsRunning = false;
             PendingApproval = null;
-            var runId = _activeRun?.Id;
-            if (ranPlan is not null && _activeRun is { } ended) ranPlan = ended.Plan; // a step-by-step run re-planned it
+            var ended = _activeRun;
+            if (ranPlan is not null && ended is not null) ranPlan = ended.Plan; // a step-by-step run re-planned it
             _activeRun = null;
-            SaveRunRecord(runTask, ranPlan, startedAt, result, runError, resumedFrom, runId);
+            RunFolder = null;
+            SaveRunRecord(runTask, ranPlan, startedAt, result, runError, resumedFrom, ended);
+            if (_shell.Current != this)
+            {
+                HoldsResult = true;
+                _shell.Notify(this, $"Úloha „{SelectedTaskItem.Name}“ doběhla: {StatusText}");
+            }
+            UpdateActivity();
             LoadSpendHistory(); // the run's nodes are history now
             // Used once; a run that never reached the graph (canceled while waiting for tools) keeps it for the next try.
             if (ranPlan is not null)
@@ -1219,13 +1331,13 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     /// <summary>An interrupted run saved before 0.0.39 has no diff: take it from its baseline (see <see cref="RunDiffs"/>).</summary>
     private async Task RecoverDiffAsync(RunRecord run, string git, Dictionary<string, string> sessions)
     {
-        var diff = await Task.Run(() => RunDiffs.ReadOrRecoverAsync(_runStore, run, b => new GitWorkspace(_runner, git, run.RepoPath).DiffSinceAsync(b, CancellationToken.None)));
+        var diff = await Task.Run(() => RunDiffs.ReadOrRecoverAsync(_runStore, run, b => new GitWorkspace(_runner, git, run.WorkPath).DiffSinceAsync(b, CancellationToken.None)));
         if (diff.Length == 0 || IsRunning || !SamePath(RepoPath, run.RepoPath)) return;
         DiffText = diff;
         RefreshImages(run.Images, sessions, diff);
     }
 
-    private static bool SamePath(string a, string b)
+    internal static bool SamePath(string a, string b)
     {
         try { return string.Equals(Path.GetFullPath(a.Trim()).TrimEnd('\\', '/'), Path.GetFullPath(b.Trim()).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
@@ -1236,17 +1348,18 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
     /// of the handoffs (the next run empties the repository's context folder). A run that never got to the graph
     /// (canceled while waiting for tools) is not worth a record.
     /// </summary>
-    private void SaveRunRecord(FactoryTask task, FlowPlan? plan, DateTimeOffset startedAt, RunResult? result, string? error, string? resumedFrom, string? id)
+    private void SaveRunRecord(FactoryTask task, FlowPlan? plan, DateTimeOffset startedAt, RunResult? result, string? error, string? resumedFrom, ActiveRun? run)
     {
         if (plan is null) return;
         try
         {
             string log;
             lock (_runLog) log = _runLog.ToString();
-            var repo = RepoPath.Trim();
-            var record = RunStore.FromResult(task, repo, plan, startedAt, result, StatusText, new Dictionary<string, StepState>(_runStates), error, id)
-                with { ResumedFromRunId = resumedFrom };
-            _runStore.Save(record, log, result?.Diff ?? "", Directory.Exists(repo) ? FlowContext.FolderIn(repo) : null);
+            var repo = run?.Repo ?? RepoPath.Trim();
+            var work = run?.WorkPath ?? repo;
+            var record = RunStore.FromResult(task, repo, plan, startedAt, result, StatusText, new Dictionary<string, StepState>(_runStates), error, run?.Id)
+                with { ResumedFromRunId = resumedFrom, Worktree = run?.Worktree };
+            _runStore.Save(record, log, result?.Diff ?? "", Directory.Exists(work) ? FlowContext.FolderIn(work) : null);
             if (IsHistoryTab) History.Refresh();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -1264,13 +1377,13 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         if (_activeRun is not { } run) return;
         try
         {
-            var repo = RepoPath.Trim();
-            var record = RunStore.Checkpoint(run.Id, run.Task, repo, run.Plan, run.StartedAt, run.Progress, new Dictionary<string, StepState>(_runStates))
-                with { ResumedFromRunId = run.ResumedFrom };
+            var work = run.WorkPath;
+            var record = RunStore.Checkpoint(run.Id, run.Task, run.Repo, run.Plan, run.StartedAt, run.Progress, new Dictionary<string, StepState>(_runStates))
+                with { ResumedFromRunId = run.ResumedFrom, Worktree = run.Worktree };
             if (!full) { _runStore.Update(record); return; }
             string log;
             lock (_runLog) log = _runLog.ToString();
-            _runStore.Save(record, log, run.Diff, Directory.Exists(repo) ? FlowContext.FolderIn(repo) : null);
+            _runStore.Save(record, log, run.Diff, Directory.Exists(work) ? FlowContext.FolderIn(work) : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -1292,7 +1405,7 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             return;
         }
         var take = ++run.DiffTake;
-        var repo = RepoPath.Trim();
+        var repo = run.WorkPath;
         _ = Task.Run(async () =>
         {
             string? diff;
@@ -1349,25 +1462,34 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             + (readers.Count == 0 ? " (čteš ji ty)." : " → " + string.Join(", ", readers) + ".");
         // One attempt on the UI thread: a handoff locked mid-write shows up on the next state change instead of
         // freezing the window while the reader retries.
-        if (!Directory.Exists(RepoPath)) { node.HandoffText = ""; return; }
+        var folder = WorkPath;
+        if (!Directory.Exists(folder)) { node.HandoffText = ""; return; }
         // An approval shows what it decides on: the handoffs (reports) of the nodes it waits for, then its own.
         var shown = node.Kind == StepKind.Approval ? [.. node.DependsOn, node.Id] : new List<string> { node.Id };
         // Separate documents: a markdown rule between them, so one report's last list never swallows the next heading.
         node.HandoffText = string.Join("\n\n---\n\n", shown
-            .Select(id => FlowContext.Read(RepoPath, id, attempts: 1)?.Trim())
+            .Select(id => FlowContext.Read(folder, id, attempts: 1)?.Trim())
             .Where(t => !string.IsNullOrEmpty(t)));
     }
 
     partial void OnRepoPathChanged(string value)
     {
+        _workFolder = null; // a worktree belongs to the repository it was made in
         if (SelectedNode is { } node) RefreshContext(node);
+        if (!_switchingTask) RefreshResumeOffer();
     }
+
+    /// <summary>The worktree of the run on screen (running, just ended, or opened from Historie); null = the repository itself.</summary>
+    private string? _workFolder;
+
+    /// <summary>Where the shown run's files, handoffs and tool sessions live: its worktree, or the repository.</summary>
+    internal string WorkPath => _workFolder ?? RepoPath.Trim();
 
     [RelayCommand]
     private void OpenContextFolder()
     {
-        if (!Directory.Exists(RepoPath)) return;
-        var folder = FlowContext.FolderIn(RepoPath);
+        if (!Directory.Exists(WorkPath)) return;
+        var folder = FlowContext.FolderIn(WorkPath);
         try
         {
             Directory.CreateDirectory(folder);
@@ -1411,7 +1533,7 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         // Only the newest scan may fill the tab, and with the images known when it ends: an older scan finishing after a
         // task switch, or images generated meanwhile, used to be overwritten (agy code review M-32).
         var scan = ++_imageScan;
-        var repo = RepoPath;
+        var repo = WorkPath;
         var nodes = Nodes.ToDictionary(n => n.Id, n => (Plugin: n.Plugin?.Info.Id ?? "", n.Title));
         var sessions = nodeSessions
             .Where(s => nodes.ContainsKey(s.Key))
@@ -1523,33 +1645,29 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         }
     }
 
-    /// <summary>
-    /// The window is closing: stop the run and the planning, every running install or sign-in, and the background
-    /// updates, and kill what is still running, so no tool keeps editing the repository after the app is gone.
-    /// </summary>
-    /// <summary>Releases what the window owned; called once the window has closed and <see cref="Shutdown"/> ran.</summary>
-    public void Dispose()
+    /// <summary>The workspace is going away (its task moved to the shared list long ago): let go of the shared objects.</summary>
+    internal void Close()
     {
-        foreach (var plugin in Plugins) plugin.Dispose();
-        Updates.Dispose();
+        _shell.PluginStatusChanged -= OnPluginStatusChanged;
+        Limits.Monitor.Changed -= OnLimitsMoved;
+        Limits.PropertyChanged -= OnLimitsSettingChanged;
+        SelectedTaskItem.Activity = "";
         RunSessions.Dispose();
-        _openSessions.Dispose();
-        Remote.Dispose();
-        Limits.Dispose();
         _gateTurn.Dispose();
     }
 
-    public void Shutdown()
+    public void Dispose() => Close();
+
+    /// <summary>The window is closing: keep what the run has so far, then stop the run and the planning.</summary>
+    internal void StopWork()
     {
         // The process may be gone before the canceled run gets to write its record: keep what is known right now.
         SaveCheckpoint(full: true);
         if (RunCommand.IsRunning) RunCancelCommand.Execute(null);
         if (SuggestFlowCommand.IsRunning) SuggestFlowCancelCommand.Execute(null);
-        foreach (var plugin in Plugins.Where(p => p.CancelActionCommand.CanExecute(null)))
-            plugin.CancelActionCommand.Execute(null);
-        Updates.Stop();
-        _runner.KillAll();
     }
+
+    public void Shutdown() => _shell.Shutdown();
 
     [RelayCommand]
     private void Approve() => Decide(new GateDecision(true, ApprovalFeedback)); // the note goes into the handoff: answers, conditions
@@ -1595,7 +1713,7 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
             StatusText = $"„{node.Title}“ právě běží; do session půjde vstoupit, až doběhne.";
             return;
         }
-        StatusText = OpenSession(node.Plugin?.Plugin, node.SessionId!, node.Models.Value, RepoPath.Trim())
+        StatusText = OpenSession(node.Plugin?.Plugin, node.SessionId!, node.Models.Value, WorkPath)
                      ?? $"Session „{node.Title}“ je otevřená v terminálu. Až skončíš (/exit), továrna v ní může pokračovat.";
     }
 
@@ -1648,28 +1766,57 @@ public sealed partial class MainViewModel : ObservableObject, IFlowGate, IHistor
         };
     }
 
-    /// <summary>Saves the current task (tasks/) and the app-wide settings (settings.json).</summary>
-    public void SaveSettings()
+    /// <summary>Saves this workspace's task (tasks/).</summary>
+    internal void SaveTask()
     {
         SelectedTaskItem.Task = TrySave(CaptureTask());
         _currentTask = SelectedTaskItem.Task;
-        new AppSettings
-        {
-            CurrentTaskId = _currentTask.Id,
-            AutoUpdate = Updates.AutoUpdate,
-            LastToolUpdate = Updates.LastToolUpdate,
-            InspectorWidth = InspectorWidth,
-            InspectorFloatLeft = InspectorFloatLeft,
-            InspectorFloatTop = InspectorFloatTop,
-            InspectorFloatWidth = InspectorFloatWidth,
-            InspectorFloatHeight = InspectorFloatHeight,
-            RemoteEnabled = Remote.IsEnabled,
-            RemoteAllowLan = Remote.AllowLan,
-            RemotePort = Remote.Port,
-            LimitPauseEnabled = Limits.IsEnabled,
-            LimitPauseThreshold = Limits.Threshold,
-            DisabledPlugins = [.. Plugins.Where(p => !p.IsEnabled).Select(p => p.Info.Id)],
-            ConsultChoices = SavedConsultChoices(),
-        }.Save();
     }
+
+    /// <summary>Saves the open tasks (tasks/) and the app-wide settings (settings.json).</summary>
+    public void SaveSettings() => _shell.SaveSettings();
+
+    // ---------------------------------------------------------------- one workspace among several
+
+    /// <summary>The folder this workspace's run is editing right now (the repository or the run's worktree); null while idle.</summary>
+    internal string? RunFolder { get; private set; }
+
+    /// <summary>A run ended here while another task was on screen: the workspace is kept until the user has seen it.</summary>
+    internal bool HoldsResult { get; private set; }
+
+    /// <summary>A new workspace beside a busy one: what <see cref="AfterProbeAsync"/> does for the first one.</summary>
+    internal void OpenedBeside()
+    {
+        SyncConsultChoices();
+        StatusText = $"Úloha „{SelectedTaskItem.Name}“.";
+        if (Nodes.Count == 0 && DefaultTool is { IsReady: true }) _ = UseBasicFlowAsync();
+    }
+
+    /// <summary>The window's own layout follows the user from workspace to workspace.</summary>
+    internal void TakeLayoutFrom(MainViewModel other)
+    {
+        SelectedTabIndex = other.SelectedTabIndex;
+        InspectorWidth = other.InspectorWidth;
+        IsInspectorFloating = other.IsInspectorFloating;
+        (InspectorFloatLeft, InspectorFloatTop, InspectorFloatWidth, InspectorFloatHeight) =
+            (other.InspectorFloatLeft, other.InspectorFloatTop, other.InspectorFloatWidth, other.InspectorFloatHeight);
+    }
+
+    internal void Seen()
+    {
+        HoldsResult = false;
+        UpdateActivity();
+    }
+
+    /// <summary>What the task is doing, for the switcher and the Úlohy page; tasks in the background show it too.</summary>
+    private void UpdateActivity()
+    {
+        string activity;
+        if (PendingApproval is not null || IsDeviationPending) activity = "čeká na tebe";
+        else if (IsRunning || IsFollowingUp) activity = "běží";
+        else if (IsPlanning) activity = "navrhuje";
+        else activity = HoldsResult ? "doběhlo" : "";
+        SelectedTaskItem.Activity = activity;
+    }
+
 }

@@ -53,6 +53,8 @@ dated line there and a pointer to the section here. `dokumentace/README.md` list
   **Historie** (header, between Továrna and Pluginy): tasks and their runs, a run's nodes with a box to continue
   each implement node's session, its log, diff and handoffs, and "Úklid sessions" (see "Sessions" below).
   Továrna's left column starts with the task switcher ("+ Nová úloha", name field).
+  `FactoryShell` owns what the whole app shares and a `MainViewModel` **workspace** per task on screen or busy (see
+  "Several tasks at once, a worktree per run"); the window's `DataContext` is `shell.Current`.
   View models only collect inputs and render; `IUiServices` gives them the folder picker and a yes/no dialog.
 - `tests/AgentFactory.Core.Tests`: xUnit. `GitWorkspaceTests` run against the real git binary on
   purpose: the baseline trick below is the part worth proving.
@@ -247,8 +249,8 @@ Owner, 2026-11-20: "agent factory by měl umět session management" and, asked w
 - **Tasks** (`Core/Sessions/SessionStores.cs`, `TaskStore`): several named tasks (repository, task text, default
   tool and model, graph), one JSON each in `<data>/tasks/`; `settings.json` keeps only `CurrentTaskId` and app-wide
   switches. A settings file from before this becomes the first task (named after the repository folder). Switching
-  saves the old task first. **One flow or plan runs at a time**: switching tasks is blocked while one runs
-  (concurrent runs on several repositories would need per-task view models; not done).
+  saves the old task first. Several tasks can run at once since 2027-01-01 (next section); until then one flow or
+  plan ran at a time and switching was blocked meanwhile.
 - **Run history** (`RunStore`): every run that reached the graph is kept in `<data>/runs/<id>/`: `run.json` (task,
   plan, each node's final state and **tool session id**, the git baseline, status, cost, follow-ups), `log.txt`,
   `diff.patch` and `context/*.md`, a copy of the handoffs, because the next run empties the repository's context
@@ -456,6 +458,54 @@ Owner, 2026-11-20: "agent factory by měl umět session management" and, asked w
   path is built. A deleted session is marked in the run, so the node no longer offers a follow-up.
 - `<data>` is `%APPDATA%\AgentFactory`, or `AGENTFACTORY_DATA_DIR` when set (`AppSettings.Folder`).
 
+## Several tasks at once, a worktree per run (2027-01-01)
+
+Owner: "Fakt bych potreboval aby to umelo worktree a vice sessions zaroven"; of the options offered: several tasks
+running at once (not a worktree per parallel node), the run on its own branch with a "Převzít" button, and a task
+switch that is off by default.
+
+- **`App/ViewModels/FactoryShell.cs` owns what is one per app**: process runner, git, plugins and their model cache,
+  task and run stores, open terminal sessions, consultation choices, the task list, Limity, Aktualizace, remote
+  control, saving settings, shutdown. A `MainViewModel` is now a **workspace**: one task with its graph, run, log,
+  gate and history page. There is one per task that is on screen or busy; `shell.Current` is the one the window shows.
+- **Switching** (`FactoryShell.SwitchInPlace`): an idle workspace loads the picked task in place, as before. A busy one
+  (running, planning, or holding a finished run the user has not looked at) keeps its task and goes on; the picked task
+  opens in its own workspace (an existing one if that task is busy). An idle workspace the user leaves is saved and
+  dropped. `MainWindow.ShowWorkspace` re-binds the window and moves what code-behind wired (log scrolling, the
+  inspector maximised for a gate). Tab, inspector width and float place travel with the user (`TakeLayoutFrom`).
+- **What a task is doing** shows as a pill in the switcher and on Úlohy (`TaskItem.Activity`: "běží", "čeká na tebe",
+  "doběhlo"); a gate or the end of a background run also writes into the shown workspace's status line
+  (`FactoryShell.Notify`). The phone (`IRemoteHost` on the shell) sees the workspace that waits for a decision, else
+  the shown one.
+- **A worktree per run** (`Core/Git/GitWorktrees.cs`, task switch "Běžet ve worktree", `FactoryTask.UseWorktree`):
+  `git worktree add -b agent-factory/<task slug>-<run id> <repo>/.agent-factory/worktrees/<run id> <HEAD commit>`. It is
+  inside the repository on purpose: `.agent-factory/` is already git-excluded, and the tools still find the parent
+  folders' instruction files. The runner gets the worktree as its repository, so baseline, context folder, handoffs and
+  tool sessions all live there; the record keeps `RunRecord.Worktree` (`WorkPath` = where the run's files are) and
+  Historie, follow-ups, "Vstoupit do session" and the diff use it. **The worktree starts from the last commit:
+  uncommitted changes of the main folder and git-ignored files (`node_modules`, `.env`, build output) are not in it**;
+  the tooltip says so. `.agent-factory/previous` (a follow-up task's handoffs) is copied in.
+- **Two runs never share a folder** (`FactoryShell.RunningIn`): a run without a worktree claims the repository folder,
+  and a second such run there is refused with advice to switch the worktree on. Parallel nodes **inside** one run still
+  share that run's folder, as before.
+- **After the run** the panel above "Spustit flow" (the task's newest run whose worktree exists) offers **Převzít změny**
+  (`AdoptAsync`: the diff base commit → worktree files, taken through a throwaway index so neither index moves, applied
+  to the main folder as uncommitted changes; plain `git apply` first, `--3way` when the folder moved on, which leaves
+  conflict markers and says so; if neither applies nothing is changed), **Otevřít složku** and **Smazat worktree**
+  (`worktree remove --force`, `branch -D`, after a dialog; the tool sessions of that run cannot be resumed then).
+  Nothing is committed, as everywhere. A continued run ("Pokračovat od stavu") goes on in its worktree; when that is
+  gone the flow runs whole again and says so. Paths and branch names from a run record are re-checked before any git
+  call (`GitWorktrees.Validate`).
+- Trap paid for: `git add -A -- . ':(exclude).agent-factory'` fails on an ignored path ("paths are ignored"); add
+  everything, then `git rm -r --cached --ignore-unmatch .agent-factory`.
+- Verified 2027-01-01: 7 tests against real git (edits, new, deleted, binary, CRLF files and an agent's own commit
+  adopted; conflict; remove; a foreign record refused); headless, 15 checks of switching with a busy task; **live** on a
+  scratch repository, two tasks with Claude Code (haiku) at the same time, each file only in its own worktree, the main
+  folder untouched, then Převzít and Smazat. **Not done:** a worktree per parallel node, the worktree panel in Historie
+  (open the run in Továrna), choosing the task on the phone, limits on how many tasks run at once (the plan windows are
+  shared; the limit pause still holds every node), a list of leftover worktrees of deleted tasks (deleting a task does
+  not remove them: `git worktree list`).
+
 ## Remote control (phone)
 
 Owner, 2026-11-22: "Pusť se do remote controlu" (the plan: watch a run and decide approvals from the phone; starting a
@@ -622,7 +672,7 @@ Owner: "všechny pluginy by měly umět odhlášení a disable". Two different t
   bod grafu a vidět plán -> někde může být user stop na review -> execute plan"). It replaced the fixed
   roles (implementer / reviewer / images) and `FactoryOrchestrator` the same day; the old pipeline is now
   `FlowTemplates.Basic`.
-- **Parallel nodes share one working directory.** No worktree per branch and no merge step: the planner
+- **Parallel nodes share one working directory** (their run's: the repository, or the run's worktree since 2027-01-01). No worktree per node and no merge step: the planner
   is told to run nodes in parallel only when they touch separate files and to name those files in the
   plans, and each implement prompt says others may be editing at the same time. `FlowValidator` also makes
   any non-check node that builds on a reviewed implementer wait for the review/approval nodes looping

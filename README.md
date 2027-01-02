@@ -53,6 +53,15 @@ Uzly, které na sebe nečekají, běží současně. Každý uzel začíná s č
   a v dalším kole reagují na sebe. U každého zvolíš model a úsilí. Porada jde do předávky.
 - **Vstoupit do session:** otevře session uzlu v jeho vlastním CLI v okně terminálu (Windows).
 
+### Víc úloh zároveň a worktree
+
+Úlohu jde přepnout i za běhu: běžící pokračuje na pozadí a u jména je vidět, jestli běží, čeká na tebe, nebo doběhla.
+S přepínačem **Běžet ve worktree** dostane běh vlastní git worktree (složka `.agent-factory/worktrees` v repozitáři)
+na vlastní větvi z posledního commitu, takže na jednom repozitáři může běžet víc úloh a hlavní složka zůstane, jak je.
+Po běhu změny převezmeš tlačítkem **Převzít změny** jako necommitnuté změny; nic se necommituje. Ve worktree nejsou
+necommitnuté změny hlavní složky ani soubory, které git ignoruje (`node_modules`, `.env`). Bez worktree smí v jedné
+složce běžet jen jedna úloha.
+
 ### Postupně („mlha války“)
 
 Druhý režim běhu: plánovač navrhne ideální cestu, podrobně naplánuje jen první krok a zbytek načrtne. Po každé
