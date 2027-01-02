@@ -12,7 +12,9 @@ namespace AgentFactory.App;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001", Justification = "A Window is not disposable; the view model is disposed in Closed.")]
 public partial class MainWindow : Window, IUiServices
 {
-    private readonly MainViewModel _viewModel = new();
+    private readonly FactoryShell _shell = new();
+    /// <summary>The workspace on screen (<see cref="FactoryShell.Current"/>); the window follows it from task to task.</summary>
+    private MainViewModel _viewModel;
 
     /// <summary>"Otevřít" next to a handoff: the inspector's (node) or a past run's (history) in its own window.</summary>
     private void OnOpenMarkdown(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -63,6 +65,7 @@ public partial class MainWindow : Window, IUiServices
 
     public MainWindow()
     {
+        _viewModel = _shell.Current;
         InitializeComponent();
         Graph.LinkRequested += (from, to) => _viewModel.LinkNodes(from, to);
         // Tunnel: a TextBox that accepts Return inserts the newline and handles the key before a bubbling handler runs.
@@ -73,28 +76,28 @@ public partial class MainWindow : Window, IUiServices
         // 2026-11-20: three 45-px buttons whose right end sits 55 px inside the window rect while the client
         // content starts 9 px in, i.e. ~186 px of the client's right edge are theirs. 150 was not enough.
         HeaderGrid.Margin = OperatingSystem.IsMacOS() ? new Avalonia.Thickness(80, 0, 12, 0) : new Avalonia.Thickness(12, 0, 200, 0);
-        _viewModel.Ui = this;
+        _shell.Ui = this;
         DataContext = _viewModel;
+        _shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FactoryShell.Current)) ShowWorkspace(_shell.Current);
+        };
 
         // The log follows new lines while it is scrolled to the bottom; scrolling up to read stops that until
         // the user scrolls back down. ScrollIntoView was not enough: with virtualised, wrapped rows it stopped
         // short, and it did nothing while the Průběh tab was hidden.
         EventsList.TemplateApplied += (_, _) => Dispatcher.UIThread.Post(AttachLogScroll, DispatcherPriority.Loaded);
-        _viewModel.RunSessions.Events.CollectionChanged += (_, e) =>
-        {
-            if (e.Action == NotifyCollectionChangedAction.Reset) _followLog = true;
-            if (_followLog) Dispatcher.UIThread.Post(() => _logScroll?.ScrollToEnd(), DispatcherPriority.Background);
-        };
-        Opened += async (_, _) => await _viewModel.StartupAsync();
+        _viewModel.RunSessions.Events.CollectionChanged += OnLogChanged;
+        Opened += async (_, _) => await _shell.StartupAsync();
         Closing += (_, _) =>
         {
-            _viewModel.SaveSettings();
-            _viewModel.Shutdown(); // no orphaned claude/agy/codex left editing the repository
-            _viewModel.Updates.InstallOnExit();
+            _shell.SaveSettings();
+            _shell.Shutdown(); // no orphaned claude/agy/codex left editing the repository
+            _shell.Updates.InstallOnExit();
         };
-        // After Closing has stopped the run and the tools; the process ends right after.
-        Closed += (_, _) => _viewModel.Dispose();
-        _viewModel.Updates.RestartRequested += Close;
+        // After Closing has stopped the runs and the tools; the process ends right after.
+        Closed += (_, _) => _shell.Dispose();
+        _shell.Updates.RestartRequested += Close;
 
         // The node inspector: its width follows the splitter and is remembered.
         var inspectorColumn = FlowGrid.ColumnDefinitions[2];
@@ -110,6 +113,50 @@ public partial class MainWindow : Window, IUiServices
     }
 
     public MainViewModel ViewModel => _viewModel;
+    public FactoryShell Shell => _shell;
+
+    private void OnLogChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset) _followLog = true;
+        if (_followLog) Dispatcher.UIThread.Post(() => _logScroll?.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Another task's workspace comes on screen (<see cref="FactoryShell.Show"/>): the whole window binds to it, and what
+    /// the code here wired to the old one (the log's scrolling, the inspector while an approval waits) moves over.
+    /// </summary>
+    private void ShowWorkspace(MainViewModel workspace)
+    {
+        var old = _viewModel;
+        if (old == workspace) return;
+        old.RunSessions.Events.CollectionChanged -= OnLogChanged;
+        old.PropertyChanged -= OnWorkspacePropertyChanged;
+        if (_inspectorMaximized) RestoreInspector(); // the old task's approval is not on screen any more
+        _viewModel = workspace;
+        DataContext = workspace;
+        workspace.RunSessions.Events.CollectionChanged += OnLogChanged;
+        workspace.PropertyChanged += OnWorkspacePropertyChanged;
+        _followLog = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _logScroll?.ScrollToEnd();
+            if (_viewModel.IsAwaitingApproval) MaximizeInspector();
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// An approval is waiting: the panel takes the whole graph area; decided or canceled: back where it was.
+    /// Posted, because the view model switches to the Flow tab right after it sets the pending approval.
+    /// </summary>
+    private void OnWorkspacePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.IsAwaitingApproval)) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_viewModel.IsAwaitingApproval) MaximizeInspector();
+            else RestoreInspector();
+        }, DispatcherPriority.Loaded);
+    }
 
     /// <summary>
     /// Docks the node inspector beside the graph or floats it over the graph, inside this window (owner, 2026-11-20:
@@ -292,17 +339,7 @@ public partial class MainWindow : Window, IUiServices
             else if (_viewModel.IsInspectorFloating)
                 PlaceFloating(Canvas.GetLeft(FloatingInspector), Canvas.GetTop(FloatingInspector), FloatingInspector.Width, FloatingInspector.Height);
         };
-        // An approval is waiting: the panel takes the whole graph area; decided or canceled: back where it was.
-        // Posted, because the view model switches to the Flow tab right after it sets the pending approval.
-        _viewModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName != nameof(MainViewModel.IsAwaitingApproval)) return;
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_viewModel.IsAwaitingApproval) MaximizeInspector();
-                else RestoreInspector();
-            }, DispatcherPriority.Loaded);
-        };
+        _viewModel.PropertyChanged += OnWorkspacePropertyChanged;
     }
 
     private ScrollViewer? _logScroll;

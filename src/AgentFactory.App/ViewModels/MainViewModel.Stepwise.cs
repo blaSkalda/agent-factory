@@ -74,7 +74,7 @@ public sealed partial class MainViewModel
             {
                 var offers = await OffersAsync().WaitAsync(ct);
                 var planner = PlannerFor(tool);
-                var (task, repo, model) = (FlowPlanner.WithBrief(TaskText, Brief), RepoPath.Trim(), DefaultModels.Value);
+                var (task, repo, model) = (FlowPlanner.WithBrief(TaskText, Brief), WorkPath, DefaultModels.Value);
                 var badge = tool.Badge;
                 var raw = await Task.Run(() => planner.CheckAsync(task, layer, repo, model, offers,
                     e => OnEvent(e, _runLabels, ("Kontrola", badge)), ct), CancellationToken.None);
