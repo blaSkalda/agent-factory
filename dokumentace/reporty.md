@@ -5,7 +5,7 @@ Nejnovější nahoře. Otevřené body se přepisují i do `stav.md`, ne jen sem
 
 ## 2027-01-01 — víc úloh zároveň a worktree pro běh
 
-Měřeno na větvi `feat/worktrees-parallel-tasks`, nevydáno.
+Měřeno na větvi `feat/worktrees-parallel-tasks`; vydáno v 0.0.49 dne 2027-01-02.
 
 - **Testy:** 401 prošlo (7 nových nad skutečným gitem: vytvoření worktree z HEAD; převzetí úprav, nových, smazaných,
   binárních a CRLF souborů i commitu agenta bez dotčení indexů; nic k převzetí; konflikt přes 3-way nechá značky;
